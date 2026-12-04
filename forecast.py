@@ -4299,17 +4299,25 @@ def plot_genesis_potential_map(csv_path: str, save_path: str, model_name: str = 
         print(f"[GENESIS] 找不到潛勢 CSV：{csv_path}")
         return None
 
-    df = pd.read_csv(csv_path, comment='#')
-    if df.empty:
-        print("[GENESIS] 潛勢 CSV 無資料")
-        return None
+    # 檔案在、但這一期沒有任何系統時照樣畫圖（空地圖加一行說明），網頁上這個模式的分頁才不會消失
+    try:
+        df = pd.read_csv(csv_path, comment='#')
+    except pd.errors.EmptyDataError:
+        df = pd.DataFrame()
+    if df.empty or not {'lat', 'lon', 'valid_time'} <= set(df.columns):
+        print("[GENESIS] 潛勢 CSV 無資料，畫空白圖")
+        df = pd.DataFrame(columns=['track_id', 'sample', 'valid_time', 'lat', 'lon',
+                                   'minimum_sea_level_pressure_hpa'])
 
     if 'maximum_sustained_wind_speed_knots' in df.columns:
         df = df.rename(columns={'maximum_sustained_wind_speed_knots': 'wind'})
     df['valid_time'] = pd.to_datetime(df['valid_time'], errors='coerce', utc=True)
 
-    # 從最小 lead_time 反推初始化時間，格式化為 YYYY-MM-DD-HHZ
-    if 'lead_time_hours' in df.columns:
+    # 從最小 lead_time 反推初始化時間，格式化為 YYYY-MM-DD-HHZ；沒資料時從檔名（…_2026_12_04T00_00_…）讀
+    if df.empty:
+        m = re.search(r'(\d{4})_(\d{2})_(\d{2})T(\d{2})_\d{2}', os.path.basename(csv_path))
+        init_time_str = f'{m.group(1)}-{m.group(2)}-{m.group(3)}-{m.group(4)}Z' if m else ''
+    elif 'lead_time_hours' in df.columns:
         first = df.sort_values('lead_time_hours').iloc[0]
         init_dt = pd.to_datetime(first['valid_time'], utc=True) - pd.to_timedelta(float(first['lead_time_hours']), unit='h')
         init_time_str = init_dt.strftime('%Y-%m-%d-%HZ')
@@ -4329,11 +4337,9 @@ def plot_genesis_potential_map(csv_path: str, save_path: str, model_name: str = 
                (df['lat'] >= WP_LAT_MIN) & (df['lat'] <= WP_LAT_MAX)].copy()
 
     if df_wp.empty:
-        print("[GENESIS] 西太平洋範圍內無潛勢資料")
-        return None
+        print("[GENESIS] 西太平洋範圍內無潛勢資料，畫空白圖")
 
     EXTENT = (98, 162, 3, 52)
-    global_min_mslp = float(df_wp['minimum_sea_level_pressure_hpa'].min())
 
     if HAS_CARTOPY:
         fig = plt.figure(figsize=(13, 8), facecolor='white')
@@ -4377,12 +4383,21 @@ def plot_genesis_potential_map(csv_path: str, save_path: str, model_name: str = 
                     **LEGEND_KW)
     _style_legend(leg)
 
-    # 右上角顯示全域最低 MSLP
-    ax.text(0.99, 0.99, f'min. MSLP  {global_min_mslp:.1f} hPa',
-            transform=ax.transAxes, fontsize=8.5, ha='right', va='top',
-            color=MSLP_COLOR_BINS[1][1], fontweight='bold',
-            bbox=dict(boxstyle='round,pad=0.34', facecolor='white',
-                      edgecolor=BOX_EDGE, alpha=0.94, linewidth=0.8))
+    if df_wp.empty:
+        # 這一期沒有任何成員在西太平洋生成系統：地圖照畫，中間說明「沒有」
+        ax.text(0.5, 0.5, 'No tropical cyclones forecast to form\nin the Western Pacific in this run',
+                transform=ax.transAxes, fontsize=13, ha='center', va='center',
+                color=TEXT_DARK, linespacing=1.5, zorder=5,
+                bbox=dict(boxstyle='round,pad=0.8', facecolor='white',
+                          edgecolor=BOX_EDGE, alpha=0.94, linewidth=0.8))
+    else:
+        # 右上角顯示全域最低 MSLP
+        global_min_mslp = float(df_wp['minimum_sea_level_pressure_hpa'].min())
+        ax.text(0.99, 0.99, f'min. MSLP  {global_min_mslp:.1f} hPa',
+                transform=ax.transAxes, fontsize=8.5, ha='right', va='top',
+                color=MSLP_COLOR_BINS[1][1], fontweight='bold',
+                bbox=dict(boxstyle='round,pad=0.34', facecolor='white',
+                          edgecolor=BOX_EDGE, alpha=0.94, linewidth=0.8))
 
     _set_map_titles(ax,
                     f'{model_name}  ·  Western Pacific Tropical Cyclone Genesis Potential  ·  0–{int(range_hours)} h',
