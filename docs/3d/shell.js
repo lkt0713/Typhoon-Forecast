@@ -23,6 +23,7 @@ canvas:active{cursor:grabbing}
 .seg{display:inline-flex;border-radius:12px;background:var(--panel);border:1px solid var(--line);padding:3px}
 .seg button{min-height:44px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--soft);font-weight:500;font-size:15px}
 .seg button[aria-pressed=true]{background:#dcebf9;color:#0a1d35;font-weight:600}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
 .side{position:absolute;right:24px;top:24px;width:330px;max-height:calc(100% - 48px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px 16px}
 .side .seg{display:flex;flex-wrap:wrap;margin-bottom:12px}.side .seg button{flex:1 1 auto;padding:0 8px;font-size:14px}
 .note{margin:0 0 12px;font-size:14px;line-height:1.5;color:#c3d5e6}
