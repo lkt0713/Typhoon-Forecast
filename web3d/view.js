@@ -76,7 +76,8 @@ export async function mount(host, opt = {}) {
   let cur = null, hour = 0, probe = { lat: 23.7, lon: 121 }, follow = true, on = { 200: true, 500: true, 850: true };
   // 這個畫面有哪些颱風可以選。有現行颱風就只列現行颱風（可能是空的：還沒有這項資料），沒有颱風才放 In-Fa 範例
   const current = m => m !== 'wind' ? live.storms.filter(s => s[m]) : !live.wind ? [] : live.wind.storms.length ? live.wind.storms : [{ id: 'now', name: t('now') }];
-  const busy = live.storms.length > 0 && MODES.some(m => current(m).length);
+  const busy = !!opt.active || live.storms.length > 0;      // opt.active：網站上有現行颱風（即時資料載入失敗時也知道）
+  const none = () => !MODES.some(m => choices(m).length);
   const choices = m => busy ? current(m) : [...current(m), { id: EXAMPLE, name: t('example') }];
   async function windOf(id) {
     const key = id === EXAMPLE ? EXAMPLE : 'now';
@@ -299,10 +300,10 @@ export async function mount(host, opt = {}) {
     cv.setAttribute('aria-label', t('cv')); setPlay(playing);
     for (const l of LEVELS) { $('n' + l.id).textContent = t('l' + l.id); l.tag.e.textContent = l.id + ' hPa'; }
     tags.forEach(g => { if (g.key) g.e.textContent = t(g.key); else if (g.say) g.e.textContent = g.say(); }); hTag.e.textContent = t('p.high'); stormTag.e.textContent = cur?.name || '';
-    if (!mode) return;
+    if (!mode) { if (none()) $('msg').textContent = t('empty'); return; }
     const list = choices(mode), wait = MODES.filter(m => !choices(m).length), say = [];
     $('modes').querySelectorAll('button').forEach(b => { b.disabled = wait.includes(b.dataset.mode); });
-    if (shown === EXAMPLE && list.length < 2) say.push(t(live.failed || live.storms.length ? 'notyet' : 'none'));
+    if (shown === EXAMPLE && list.length < 2) say.push(t(live.failed ? 'notyet' : 'none'));
     if (busy && list.length === 1 && list[0].id !== 'now') say.push(t('only')(list[0].name));      // 只有一顆就不用選，直接寫名字
     if (wait.length) say.push(t('wait')(wait.map(m => t('m.' + m)).join(t('and'))));
     $('picks').hidden = list.length < 2; $('note').hidden = !say.length; $('note').textContent = say.join(t('gap'));
@@ -318,6 +319,7 @@ export async function mount(host, opt = {}) {
   function setPlay(v) { playing = v; $('play').innerHTML = v ? '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5v15l12-7.5z"/></svg>'; $('play').setAttribute('aria-label', t(v ? 'pause' : 'play')); }
   const press = (box, k, v) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === v));
   async function open(m, id = wanted) {
+    if (none()) { root.querySelectorAll('.side,.dock,#modes').forEach(e => { e.hidden = true; }); words(); return; }      // 有颱風但即時資料都沒有：只留一句說明，不放範例
     if (!choices(m).length) m = MODES.find(x => choices(x).length);      // 現行颱風還沒有這項資料：改開有資料的畫面
     const my = ++ticket, list = choices(m); if (!list.some(c => c.id === id)) id = list[0].id;
     setPlay(false); $('msg').textContent = t('load'); press($('modes'), 'mode', m); press($('picks'), 'id', id);

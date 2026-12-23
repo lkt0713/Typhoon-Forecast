@@ -8015,7 +8015,7 @@ const View3D = (function () {
         try {
             const m = await import(new URL(host.dataset.src, document.baseURI).href);
             api = await m.mount(host, {
-                lang: currentLang, mode: wantMode(),
+                lang: currentLang, mode: wantMode(), active: SITE.globe.storms.length > 0,
                 // 目前的畫面寫進網址，可以分享、重新整理
                 onMode: k => { if (here) history.replaceState(null, '', k === 'wind' ? '#/3d' : '#/3d/' + k); },
             });
