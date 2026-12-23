@@ -7,7 +7,7 @@ import pandas as pd  # type: ignore
 from datetime import datetime, timedelta, timezone
 
 # 網站版號，顯示在頁首語言切換鈕右邊。改版時只動這裡 —— HTML 由 f-string 取值。
-SITE_VERSION = "7.2.1"
+SITE_VERSION = "7.3.0"
 
 # 與 forecast.py 的 COLOR_MAP 同一組色票（灰→藍→綠→琥珀→橘→紅→紫），
 # 網頁上的字卡顏色才會跟地圖上的點對得起來。改色時兩邊要一起改。
@@ -88,6 +88,56 @@ ENS_SYSTEM = {'AIFS-ENS': 'AIFS', 'ECMWF-ENS': 'ECMWF', 'AIGEFS': 'AIGFS', 'GEFS
 # 潛勢頁上的 WN2-C 1000 成員路徑聚類圖：算進潛勢頁的「N 個模式」（8 個；NOAA 只有 GEFS 有潛勢產品），
 # 但圖說不同，也不放進左右拖曳的比較器（聚類圖與其他潛勢圖畫法不同，對不齊）
 CLUSTER_LABEL = 'WN2-C 1000'
+
+
+class GenesisSignals:
+    """各模式的生成訊號（forecast.write_genesis_signals 寫的 docs/genesis.json）：預測西北太平洋會有新系統的成員比例。
+
+    讀不到檔案時 known 是空的，頁面照舊、不放數字。entries＝[(模式, 圖檔), ...]，只看這一輪有圖的模式。"""
+
+    def __init__(self, docs_dir: str, entries: list):
+        try:
+            with open(os.path.join(docs_dir, 'genesis.json'), encoding='utf-8') as fh:
+                models = (json.load(fh) or {}).get('models') or {}
+        except (OSError, ValueError):
+            models = {}
+        self.share = {lbl: float(models[lbl]['share']) for lbl, _ in entries if 'share' in (models.get(lbl) or {})}
+        self.known = list(self.share)
+        self.strong = [m for m in self.known if self._strong(m)]
+        self.top = max(self.known, key=self.share.get) if self.known else None
+        # 封面與預設分頁：第一個模式有訊號就用它，否則換成訊號最強的，免得明明有訊號卻先看到一張空白圖
+        first = entries[0][0] if entries else None
+        self.lead = self.top if self.top and not self._strong(first) and self.share[self.top] > 0 else first
+
+    def _strong(self, m) -> bool:       # 用四捨五入後的數字比，畫面上寫 10% 的就算有訊號
+        return round(self.share.get(m, 0)) >= GENESIS_MIN_SHARE
+
+    def pct(self, m: str) -> str:
+        """給 HTML 用的百分比字串；不到 1% 但不是 0 的寫 <1%。"""
+        v = self.share[m]
+        return '&lt;1%' if 0 < v < 1 else f'{v:.0f}%'
+
+    def badge(self, m: str) -> str:
+        if m not in self.share:
+            return ''
+        return f'<span class="g-share{" strong" if m in self.strong else ""}">{self.pct(m)}</span>'
+
+    def sentence(self, prefix: str, tag: str, cls: str) -> str:
+        """一句話總結。prefix＝字串鍵的開頭：'hero.quiet'（沒有颱風時的主視覺）或 'genesis.sum'。"""
+        kind = 'some' if self.strong else 'none' if self.share[self.top] > 0 else 'zero'
+        args = {'n': len(self.known), 'k': len(self.strong), 'top': _esc(self.top), 'p': self.pct(self.top)}
+        attrs = ''.join(f' data-i18n-{k}="{_esc(str(v))}"' for k, v in args.items())
+        return f'<{tag} class="{cls}" data-i18n="{prefix}.{kind}"{attrs}>{GENESIS_SENTENCES[f"{prefix}.{kind}"].format(**args)}</{tag}>'
+
+
+GENESIS_SENTENCES = {
+    'hero.quiet.some': 'No active tropical cyclones right now, but {k} of {n} models show a signal that a new one may form within 5–15 days (strongest: {top}, {p} of members).',
+    'hero.quiet.none': 'No active tropical cyclones, and none of the {n} models shows a clear signal of a new one within 5–15 days.',
+    'hero.quiet.zero': 'No active tropical cyclones, and none of the {n} models forecasts a new one within 5–15 days.',
+    'genesis.sum.some': '{k} of {n} models show a genesis signal: at least 10% of members forecast a new system. Strongest: {top}, {p}.',
+    'genesis.sum.none': 'None of the {n} models shows a clear genesis signal (10% of members or more). Highest: {top}, {p}.',
+    'genesis.sum.zero': 'No member of any of the {n} models forecasts a new system in this run.',
+}
 
 
 def _genesis_source(model_label: str) -> str:
@@ -211,11 +261,13 @@ def _figure(src: str, alt: str, onerror_extra: str = "", cls: str = "") -> str:
             '<span class="zoom-hint" data-i18n="zoom.hint">🔍 Click to enlarge</span></figure>')
 
 
-def _model_tabs(track: str, labels: list[str], extra_cls: str = "") -> str:
+def _model_tabs(track: str, labels: list[str], extra_cls: str = "", badges: dict | None = None, active: str = "") -> str:
+    """badges：{標籤: 接在後面的小字 HTML}；active：預設選哪個（不給就是第一個）。"""
+    active = active if active in labels else labels[0]
     buttons = "".join(
-        f'<button class="model-tab-btn{" active" if i == 0 else ""}" role="tab" aria-selected="{"true" if i == 0 else "false"}" '
-        f'data-track="{_esc(track)}" data-model="{_esc(lbl)}">{_esc(lbl)}</button>'
-        for i, lbl in enumerate(labels))
+        f'<button class="model-tab-btn{" active" if lbl == active else ""}" role="tab" aria-selected="{"true" if lbl == active else "false"}" '
+        f'data-track="{_esc(track)}" data-model="{_esc(lbl)}">{_esc(lbl)}{(badges or {}).get(lbl, "")}</button>'
+        for lbl in labels)
     return f'<div class="seg model-tabs {extra_cls}" role="tablist"><span class="seg-ind"></span>{buttons}</div>'
 
 
@@ -426,6 +478,9 @@ def _score_table(card: dict, order: list[str], det_names: set, metric: str = 'tr
     每個預報時數各自比較：n ≥ SCORE_MIN_N 的格子依誤差由綠（最好）到紅（最差）上色。
     路徑誤差最小的標 ★、其餘標比最好多幾 %；沿／跨路徑與強度誤差有正負號，依絕對值上色
     （越接近 0 越綠），小字附不分正負的平均大小 |e|。樣本不足的格子淡化、不參與排名。
+
+    手機要一次放得下五個時數：小字拆成樣本數（.c-n）與其他（.c-x）兩段，窄螢幕各自一行；
+    樣本數跟該時數多數模式相同的（.std）在手機上不重複寫，改寫在欄標題的單位那一行。
     """
     unit, signed = next((u, sg) for k, _, _, u, sg in SCORE_METRICS if k == metric)
     models = [m for m in order if m in card] + sorted(m for m in card if m not in order)
@@ -441,10 +496,20 @@ def _score_table(card: dict, order: list[str], det_names: set, metric: str = 'tr
         rank_off[ld] = (min(ov), max(ov)) if len(ov) >= 2 else None
     fmt = (lambda x: f'{x:+.0f}'.replace('-', '−')) if signed else (lambda x: f'{x:.0f}')
 
-    def extra(v):
-        if len(v) < 3:
-            return ''
-        return f' · |e| {v[2]:.0f}' if signed else ''
+    # 各時數多數模式的樣本數（同質樣本幾乎都一樣）；官方預報另有自己的樣本，不參與
+    std_n = {}
+    for ld in SCORE_LEADS:
+        ns = [v[1] for m in models if m not in OFFICIAL_MODELS and (v := _score_get(card, m, ld)) and v[1] >= SCORE_MIN_N]
+        std_n[ld] = max(set(ns), key=ns.count) if ns else None
+
+    def small(v, ld=None, tag=''):
+        """格子裡的小字：n=79 · +11%。"""
+        parts = [f'|e| {v[2]:.0f}'] if signed and len(v) >= 3 else []
+        if tag:
+            parts.append(tag)
+        n_cls = 'c-n std' if ld is not None and parts and v[1] == std_n[ld] else 'c-n'
+        x = f'<span class="c-x">{" · ".join(parts)}</span>' if parts else ''
+        return f'<span class="eta"><span class="{n_cls}">n={v[1]}{"<i> · </i>" if parts else ""}</span>{x}</span>'
 
     span = len(SCORE_LEADS) + 1
     rows = []
@@ -462,11 +527,10 @@ def _score_table(card: dict, order: list[str], det_names: set, metric: str = 'tr
                 rk = rank_off if m in OFFICIAL_MODELS else rank
                 if m in OFFICIAL_MODELS and n >= SCORE_MIN_N and rk[ld] is None:
                     # 只有一家官方預報：沒得比，照舊灰底參考格
-                    cells.append(f'<td class="c-ref">{fmt(v[0])}<span class="eta">n={n}{extra(v)}</span></td>')
+                    cells.append(f'<td class="c-ref">{fmt(v[0])}{small(v)}</td>')
                     continue
                 if n < SCORE_MIN_N or rk[ld] is None:
-                    cells.append(f'<td class="c-low" title="n &lt; {SCORE_MIN_N}">{fmt(v[0])}'
-                                 f'<span class="eta">n={n}{extra(v)}</span></td>')
+                    cells.append(f'<td class="c-low" title="n &lt; {SCORE_MIN_N}">{fmt(v[0])}{small(v)}</td>')
                     continue
                 lo, hi = rk[ld]
                 # 差距要夠大才變紅（分母至少是最好值的一半）：官方只有三家時，差 1、2 才不會一綠一紅
@@ -474,14 +538,15 @@ def _score_table(card: dict, order: list[str], det_names: set, metric: str = 'tr
                 if signed:
                     tag = ''
                 else:
-                    tag = ' · ★' if mag(v) == lo else (f' · +{(mag(v) - lo) / lo * 100:.0f}%' if lo > 0 else '')
+                    tag = '★' if mag(v) == lo else (f'+{(mag(v) - lo) / lo * 100:.0f}%' if lo > 0 else '')
                 bg = _score_heat(rel)
                 cells.append(f'<td style="background:{bg};color:{SCORE_INK};">{fmt(v[0])}'
-                             f'<span class="eta">n={n}{extra(v)}{tag}</span></td>')
+                             f'{small(v, ld if m not in OFFICIAL_MODELS else None, tag)}</td>')
             name_cls = 'c-name c-detname' if m in det_names else 'c-name'
             rows.append(f'<tr><td class="{name_cls}">{_esc(m)}</td>{"".join(cells)}</tr>')
-    head = ''.join(f'<th>{ld} h<span class="eta">{unit}</span></th>' for ld in SCORE_LEADS)
-    return (f'<div class="city-table-wrap"><table class="city-table score-table">'
+    head = ''.join(f'<th>{ld} h<span class="eta"><span class="u">{unit}</span>'
+                   + (f'<span class="u-n">n={std_n[ld]}</span>' if std_n[ld] else '') + '</span></th>' for ld in SCORE_LEADS)
+    return (f'<div class="city-table-wrap score-wrap"><table class="city-table score-table">'
             f'<caption class="sr-only" data-i18n="cap.score">Mean forecast error by lead time for each model</caption>'
             f'<thead><tr><th data-i18n="score.model">Model</th>{head}</tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table></div>')
@@ -1998,6 +2063,16 @@ CAVEAT_INTENSITY = "Read the intensities here as a trend, not as a forecast of p
 # 新版本加在最前面；第一筆的版本號必須等於 SITE_VERSION（tests/test_site.py 會檢查）。
 # 每點是 (中文, English)，寫給使用者看：說「看得到什麼」，不寫檔名與程式細節。
 CHANGELOG = [
+    ('7.3.0', '2026-12-23', [
+        ('沒有颱風時，總覽直接說有幾個模式預測可能有新系統生成；封面改放訊號最強的模式，不再固定是空白圖',
+         'With no active storm, Overview now says how many models see a new system forming, and shows the map of the model with the strongest signal instead of a blank one'),
+        ('生成潛勢的每個分頁標出預測會有新系統的成員比例，10% 以上的用色塊標出來',
+         'Each Genesis tab shows the share of members that forecast a new system, highlighted at 10% or more'),
+        ('生成潛勢頁新增駛流場（500 hPa），沒有颱風時也看得到太平洋高壓的位置',
+         'Genesis page adds the 500 hPa steering flow, so the subtropical high is visible even without a storm'),
+        ('手機上的校驗表五個時效一次看完，不用左右滑',
+         'On phones the verification tables show all five lead times without sideways scrolling'),
+    ]),
     ('7.2.1', '2026-12-23', [
         ('手機上補回兩張看不到的圖：歷史頁的各颱風 72 小時誤差、強度分頁的偏差修正後強度',
          'Two charts that were missing on phones are back: 72 h error by storm in the Archive, and bias-corrected intensity'),
@@ -2208,23 +2283,22 @@ NOTE_RADII = "In the style of the JTWC warning graphic &nbsp;·&nbsp; Navy line 
 NOTE_SHOWDOWN = "Drawn when the storm ended. Track error (km) by forecast lead, homogeneous sample: every model is scored on the same forecasts, against the JTWC warning positions &nbsp;·&nbsp; Overall = how far behind the best model each one was, averaged over 24–120 h, so the long leads with big errors do not decide it alone &nbsp;·&nbsp; Intensity |e| = mean absolute wind error (bias: + too strong, − too weak) &nbsp;·&nbsp; Official forecasts are ranked only among themselves, each checked against its own positions, on the forecasts all of them issued"
 
 TEASER_THUMB = 'genesis_teaser.jpg'
+STEER_THUMB = 'steer_teaser.jpg'
 
 
-def _write_teaser_thumb(docs_dir: str, src: str, width: int = 960) -> str | None:
-    """總覽封面用的生成潛勢縮圖（JPEG，寬 960px）。來源圖沒變就不重寫；失敗回 None，封面退回用原圖。"""
+def _write_teaser_thumb(docs_dir: str, src: str, name: str = TEASER_THUMB, width: int = 960) -> str | None:
+    """總覽封面用的縮圖（JPEG，寬 960px）。封面會換模式，所以每次都重畫；失敗回 None，封面退回用原圖。"""
     try:
         from PIL import Image  # type: ignore
-        path = os.path.join(docs_dir, TEASER_THUMB)
+        path = os.path.join(docs_dir, name)
         if not os.path.exists(src):                      # 清單裡存的是給網頁用的檔名，不含 docs/
             src = os.path.join(docs_dir, os.path.basename(src))
-        if os.path.exists(path) and os.path.getmtime(path) >= os.path.getmtime(src):
-            return TEASER_THUMB
         im = Image.open(src).convert('RGB')
         im.thumbnail((width, width * 4), Image.LANCZOS)
         im.save(path, 'JPEG', quality=82, optimize=True, progressive=True)
-        return TEASER_THUMB
+        return name
     except Exception as e:
-        print(f"[HTML] 警告: 生成潛勢縮圖失敗，封面改用原圖: {e}")
+        print(f"[HTML] 警告: 封面縮圖 {name} 失敗，改用原圖: {e}")
         return None
 
 
@@ -2406,6 +2480,9 @@ def generate_forecast_html(storms: list[dict], output_path: str,
         _genesis_entries.append((_model_label, os.path.basename(_gpath)))
 
     _genesis_entries = _place_1000(_genesis_entries, label=lambda e: e[0])
+    _docs = os.path.dirname(output_path) or '.'
+    _sig = GenesisSignals(_docs, _genesis_entries)
+    _lead_genesis = next((e for e in _genesis_entries if e[0] == _sig.lead), _genesis_entries[0] if _genesis_entries else None)
 
     # 路由順序同時決定導覽列排列與換頁動畫的方向（往右的頁面從右邊滑入）
     _archive = _load_archive(os.path.dirname(output_path) or '.')
@@ -2486,10 +2563,13 @@ def generate_forecast_html(storms: list[dict], output_path: str,
     else:
         hero_rgb = '143,211,255'
         hero_strength = 0.04
+        quiet_sub = (_sig.sentence('hero.quiet', 'p', 'hero-sub') if _sig.known else
+                     '<p class="hero-sub" data-i18n="hero.quiet.sub">No active tropical cyclones right now. The genesis outlook shows '
+                     'where ensemble members hint at something forming next.</p>')
         hero_inner = f"""
                 <div class="eyebrow"><span class="calm-dot"></span><span data-i18n="hero.eyebrow.quiet">Western Pacific · Monitoring</span></div>
                 <h2 class="hero-title split" data-i18n="hero.quiet.title">All quiet in the Western Pacific</h2>
-                <p class="hero-sub" data-i18n="hero.quiet.sub">No active tropical cyclones right now. The genesis outlook shows where ensemble members hint at something forming next.</p>
+                {quiet_sub}
                 <div class="hero-cta">
                     {'<a class="btn-primary" href="#/genesis"><span data-i18n="hero.cta.genesis">Genesis outlook</span> <span aria-hidden="true">→</span></a>' if _genesis_entries else ''}
                     <a class="btn-ghost" href="#/about" data-i18n="nav.about">About</a>
@@ -2508,20 +2588,48 @@ def generate_forecast_html(storms: list[dict], output_path: str,
     genesis_teaser = ""
     _n_genesis_models = len(_genesis_entries)      # 含 WN2-C 1000，與首頁的模式數一致
     if _genesis_entries:
-        chips = "".join(f'<span class="mini-chip">{_esc(lbl)}</span>' for lbl, _ in _genesis_entries)
+        chips = "".join(f'<span class="mini-chip{" strong" if lbl in _sig.strong else ""}">{_esc(lbl)}{_sig.badge(lbl)}</span>'
+                        for lbl, _ in _genesis_entries)
         # 總覽的封面只是縮圖：另存一張小的 JPEG（約 1/15 大小），不用載整張 2 MB 的潛勢圖
-        _teaser_src = _write_teaser_thumb(os.path.dirname(output_path) or '.', _genesis_entries[0][1]) or _genesis_entries[0][1]
+        _teaser_src = _write_teaser_thumb(_docs, _lead_genesis[1]) or _lead_genesis[1]
+        _teaser_text = (_sig.sentence('genesis.sum', 'p', 'teaser-text') if _sig.known else
+                        f'<p data-i18n="genesis.teaser" data-i18n-n="{_n_genesis_models}">Where might the next storm form? '
+                        f'Explore ensemble genesis signals from {_n_genesis_models} models.</p>')
         genesis_teaser = f"""
             <div class="section-head reveal">
                 <div><div class="kicker" data-i18n="sec.genesis.kicker">Outlook</div>
                 <h3 data-i18n="sec.genesis">Genesis potential</h3></div>
             </div>
-            <a class="genesis-teaser reveal" href="#/genesis">
-                <div class="teaser-img"><img src="{_esc(_teaser_src)}" alt="Genesis potential map preview" loading="lazy" decoding="async"></div>
+            <a class="genesis-teaser reveal{' has-signal' if _sig.strong else ''}" href="#/genesis">
+                <div class="teaser-img{' low' if _sig.share.get(_lead_genesis[0], 1) > 0 else ''}"><img src="{_esc(_teaser_src)}" alt="Genesis potential map preview ({_esc(_lead_genesis[0])})" loading="lazy" decoding="async"><span class="teaser-tag">{_esc(_lead_genesis[0])}</span></div>
                 <div class="teaser-body">
-                    <p data-i18n="genesis.teaser" data-i18n-n="{_n_genesis_models}">Where might the next storm form? Explore ensemble genesis signals from {_n_genesis_models} models.</p>
+                    {_teaser_text}
                     <div class="mini-chips">{chips}</div>
                     <span class="tile-cta" data-i18n="genesis.open">Explore outlook →</span>
+                </div>
+            </a>"""
+
+    # 駛流場圖沒有颱風時也照常更新：颱風頁不在時，總覽放封面、生成潛勢頁放整組圖
+    steer_items, _steer_tracks = [], []
+    try:
+        with open(os.path.join(_docs, 'WP_Steering.json'), encoding='utf-8') as fh:
+            _mark = json.load(fh) or {}
+        _steer_tracks = _mark.get('tracks') or []
+        steer_items = [(f'+{st} h', p) for st in _mark.get('steps') or []
+                       if os.path.exists(p := os.path.join(_docs, f'WP_Steering_{int(st):03d}h.png'))]
+    except (OSError, ValueError, TypeError):
+        pass
+    if steer_items and _genesis_entries and not infos:
+        _steer_src = _write_teaser_thumb(_docs, steer_items[0][1], STEER_THUMB) or os.path.basename(steer_items[0][1])
+        genesis_teaser += f"""
+            <div class="section-head reveal">
+                <div><h3 data-i18n="panel.steer">Steering Flow (500 hPa)</h3></div>
+            </div>
+            <a class="genesis-teaser reveal" href="#/genesis" data-jump="sec-env-steer">
+                <div class="teaser-img"><img src="{_esc(_steer_src)}" alt="Steering flow map preview" loading="lazy" decoding="async"></div>
+                <div class="teaser-body">
+                    <p data-i18n="steer.teaser">Which way would the large-scale flow carry a storm? 500 hPa winds and the edge of the subtropical high (the 5880 line), now to +120 h.</p>
+                    <span class="tile-cta" data-i18n="steer.open">View steering flow →</span>
                 </div>
             </a>"""
 
@@ -3176,14 +3284,14 @@ def generate_forecast_html(storms: list[dict], output_path: str,
         labels = [lbl for lbl, _ in _genesis_entries]
 
         genesis_panels_html = "".join(f"""
-                <div class="model-panel" data-track="genesis" data-model="{_esc(label)}"{'' if i == 0 else ' style="display:none;"'}>
+                <div class="model-panel" data-track="genesis" data-model="{_esc(label)}"{'' if label == _lead_genesis[0] else ' style="display:none;"'}>
                     {_figure(img, f"Western Pacific Tropical Cyclone Genesis Potential ({label})",
                              "const p=this.closest('.model-panel'); p.dataset.broken='true'; p.style.display='none';",
                              "genesis-map-wrapper")}
                     <div class="genesis-legend">
                         {_genesis_note(label)}
                     </div>
-                </div>""" for i, (label, img) in enumerate(_genesis_entries))
+                </div>""" for label, img in _genesis_entries)
 
         compare_html = ""
         compare_btn = ""
@@ -3210,6 +3318,22 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                     </div>
                 </div>"""
 
+        gen_summary = share_note = ''
+        if _sig.known:
+            share_note = ('<p class="map-note" data-i18n="genesis.share.note">Percentage on each tab = share of ensemble members in which a new system forms south of 30°N '
+                          'in the map area and lasts at least 12 h. Storms already being tracked are not counted. Forecast length: GEFS 5 days, ECMWF-ENS 6 or 15 days, the others 15 days.</p>')
+            gen_summary = (f'<div class="gen-summary reveal{" has-signal" if _sig.strong else ""}">'
+                           + _sig.sentence('genesis.sum', 'p', 'gen-sum-main')
+                           + '</div>')
+        steer_panel = ''
+        if steer_items:
+            steer_panel = _tabbed_image_panel(
+                'sec-env-steer', 'env-steer', '🌬️', 'panel.steer', 'Steering Flow (500 hPa)', steer_items,
+                'note.steer' if _steer_tracks else 'note.steer.env',
+                'AIFS-single 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) '
+                '&nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move '
+                'around it, west while the high extends west, turning north where it ends &nbsp;·&nbsp; Tabs = forecast hour',
+                'Steering Flow')
         genesis_view = f"""
     <section class="view" data-view="genesis" data-title-key="nav.genesis">
         <div class="page">
@@ -3218,14 +3342,17 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 <h2 class="page-title" data-i18n="panel.genesis">Genesis Potential</h2>
                 <p class="page-sub" data-i18n="panel.genesis.sub">Where the next storm may form — ensemble tracks for the Western Pacific, model by model</p>
             </div>
+            {gen_summary}
             <div class="panel genesis-panel reveal">
                 <div class="genesis-toolbar">
-                    {_model_tabs('genesis', labels, 'genesis-tabs') if multi_genesis else ''}
+                    {_model_tabs('genesis', labels, 'genesis-tabs', {m: _sig.badge(m) for m in labels}, _lead_genesis[0]) if multi_genesis else ''}
                     {compare_btn}
                 </div>
                 <div class="genesis-single">{genesis_panels_html}</div>
+                {share_note}
                 {compare_html}
             </div>
+            {steer_panel}
         </div>
     </section>"""
 
@@ -3472,7 +3599,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
     try:
         _write_app_assets(docs_dir)
         has_share = _write_share_image(docs_dir, lead, share_time,
-                                       os.path.join(docs_dir, _genesis_entries[0][1]) if _genesis_entries else None)
+                                       os.path.join(docs_dir, _lead_genesis[1]) if _lead_genesis else None)
     except Exception as e:  # 預覽圖失敗不該讓整個網站停更
         print(f"[HTML] 分享預覽圖／圖示產生失敗，略過: {e}")
         has_share = os.path.exists(os.path.join(docs_dir, SHARE_IMAGE))
@@ -3985,8 +4112,18 @@ html[lang^="zh"] .brand-text h1 { letter-spacing: .05em; }
 .teaser-img { position:relative; overflow:hidden; min-height: 220px; background: var(--surface-2); }
 .teaser-img img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; animation: kenburns 26s ease-in-out infinite alternate; }
 @keyframes kenburns { from { transform: scale(1.05) translate(0,0); } to { transform: scale(1.22) translate(-4%, 2%); } }
-.teaser-body { padding: 26px; display:flex; flex-direction:column; gap: 14px; justify-content:center; border-left: 4px solid var(--warn); }
+.teaser-body { padding: 26px; display:flex; flex-direction:column; gap: 14px; justify-content:center; }
+.has-signal .teaser-body { border-left: 4px solid var(--warn); }
 .teaser-body p { color: var(--text-2); line-height: 1.65; }
+.teaser-img.low img { object-position: 50% 88%; }
+.teaser-tag { position: absolute; left: 14px; bottom: 12px; padding: 4px 10px; border-radius: 999px; font-size: .74em; font-weight: 700; color: #0B1724; background: rgba(255,255,255,.88); }
+/* 生成訊號：分頁與標籤上的成員比例；10% 以上的用實心色塊標出來 */
+.g-share { margin-left: 7px; font-size: .84em; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.g-share.strong { padding: 1px 7px; border-radius: 999px; background: var(--warn); color: #0B1724; }
+.gen-summary { margin: 0 0 16px; padding: 16px 20px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); }
+.gen-summary.has-signal { border-left: 4px solid var(--warn); }
+.gen-sum-main { font-weight: 650; line-height: 1.6; }
+.genesis-legend .map-note { color: var(--text-2); }
 .mini-chips { display:flex; flex-wrap:wrap; gap:6px; }
 .mini-chip { font-size: .74em; font-weight: 750; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border:1px solid var(--border); color: var(--text-2); }
 
@@ -4184,6 +4321,22 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
 .run-picks { display:flex; flex-wrap:wrap; gap: 6px; margin-bottom: 12px; }
 .run-btn { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; font-size: .8em; font-weight: 600; cursor: pointer; transition: all .2s; }
 .run-btn:hover { color: var(--text); border-color: var(--text); }
+.score-table .eta i { font-style: normal; }
+.score-table th .u-n { display: none; }
+/* 手機：五個時數一次放得下，不用左右捲。小字拆成兩行；與欄標題相同的樣本數不重複寫 */
+@media (max-width: 600px) {
+    .score-wrap { overflow-x: visible; background: none; }
+    .score-table { table-layout: fixed; border-spacing: 2px; font-size: .8em; }
+    .score-table th, .score-table td { padding: 5px 1px; }
+    .score-table th:first-child { width: 25%; }
+    .score-table td.c-name { white-space: normal; line-height: 1.25; padding-right: 4px; }
+    .score-table tr.grp td { white-space: normal; padding-top: 12px; }
+    .score-table tr.grp small { display: block; margin: 2px 0 0; line-height: 1.45; }
+    .score-table .eta i, .score-table .c-n.std, .score-table th .u { display: none; }
+    .score-table .c-n, .score-table .c-x, .score-table th .u-n { display: block; }
+    .score-table th .u:only-child { display: block; }
+}
+@media (max-width: 345px) { .score-table { font-size: .72em; } }
 .run-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
 .off-table td.c-off { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .score-more { margin: 28px 0 10px; font-size: 1em; font-weight: 750; }
@@ -4421,7 +4574,7 @@ footer { border-top: 1px solid var(--border); padding-top: 32px; margin-top: 12p
     .storm-hero { grid-template-columns: 1fr; padding: 28px 24px; }
     .storm-hero .gauge { max-width: 240px; }
     .genesis-teaser { grid-template-columns: 1fr; }
-    .teaser-body { border-left: 0; border-top: 4px solid var(--warn); }
+    .has-signal .teaser-body { border-left: 0; border-top: 4px solid var(--warn); }
     .hero-inner { padding: 56px 20px 130px; }
 }
 @media (max-width: 600px) {
@@ -4918,7 +5071,7 @@ html[lang^="zh"] .panel-header { letter-spacing: .03em; }
 .genesis-teaser { border-radius: 30px; }
 .genesis-teaser:hover { border-color: var(--glass-line); box-shadow: var(--glass-spec), var(--shadow-lg); }
 .teaser-img { border-radius: 22px; margin: 8px; min-height: 240px; }
-.teaser-body { border-left: 0; padding: 28px 30px; }
+.teaser-body, .has-signal .teaser-body { border-left: 0; padding: 28px 30px; }
 .mini-chip { border-radius: 999px; }
 .model-grid { gap: 12px; }
 @media (min-width: 900px) { .model-grid { grid-template-columns: repeat(3, 1fr); } }
@@ -5274,6 +5427,9 @@ const I18N = {
     'hero.eyebrow.quiet': 'Western Pacific · Monitoring',
     'hero.quiet.title': 'All quiet in the Western Pacific',
     'hero.quiet.sub':   'No active tropical cyclones right now. The genesis outlook shows where ensemble members hint at something forming next.',
+    'hero.quiet.some':  'No active tropical cyclones right now, but {k} of {n} models show a signal that a new one may form within 5–15 days (strongest: {top}, {p} of members).',
+    'hero.quiet.none':  'No active tropical cyclones, and none of the {n} models shows a clear signal of a new one within 5–15 days.',
+    'hero.quiet.zero':  'No active tropical cyclones, and none of the {n} models forecasts a new one within 5–15 days.',
     'hero.live.sub':    '{count} active systems · ensemble guidance from {models} models, refreshed every 10–15 minutes.',
     'hero.live.sub1':   '1 active system · ensemble guidance from {models} models, refreshed every 10–15 minutes.',
     'hero.cta.storm':   'Open forecast',
@@ -5298,6 +5454,12 @@ const I18N = {
     'models.stormonly': 'Runs only when a storm is active',
     'tile.open':        'Open full forecast →',
     'genesis.teaser':   'Where might the next storm form? Explore ensemble genesis signals from {n} models.',
+    'genesis.sum.some': '{k} of {n} models show a genesis signal: at least 10% of members forecast a new system. Strongest: {top}, {p}.',
+    'genesis.sum.none': 'None of the {n} models shows a clear genesis signal (10% of members or more). Highest: {top}, {p}.',
+    'genesis.sum.zero': 'No member of any of the {n} models forecasts a new system in this run.',
+    'genesis.share.note': 'Percentage on each tab = share of ensemble members in which a new system forms south of 30°N in the map area and lasts at least 12 h. Storms already being tracked are not counted. Forecast length: GEFS 5 days, ECMWF-ENS 6 or 15 days, the others 15 days.',
+    'steer.teaser':     'Which way would the large-scale flow carry a storm? 500 hPa winds and the edge of the subtropical high (the 5880 line), now to +120 h.',
+    'steer.open':       'View steering flow →',
     'genesis.open':     'Explore outlook →',
     'genesis.compare':  'Compare models',
     'genesis.compare.hint': 'Drag the divider to compare two models',
@@ -5468,6 +5630,7 @@ const I18N = {
     'sub.steer':        'Steering',
     'panel.steer':      'Steering Flow (500 hPa)',
     'note.steer':       'AIFS-single (ECMWF\'s AI model) 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) &nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Navy line and dot = AIFS-single track and the storm\'s position at that time &nbsp;·&nbsp; Tabs = forecast hour',
+    'note.steer.env':   'AIFS-single (ECMWF\'s AI model) 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) &nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Tabs = forecast hour',
     'score.m.track': 'Track',
     'score.more':     'More measures: along-track, cross-track and intensity',
     'score.m.at': 'Along-track',
@@ -5600,6 +5763,9 @@ const I18N = {
     'hero.eyebrow.quiet': '西北太平洋 · 監測中',
     'hero.quiet.title': '目前風平浪靜',
     'hero.quiet.sub':   '目前沒有活躍的熱帶氣旋。生成潛勢圖顯示各系集成員認為下一個系統可能在哪裡形成。',
+    'hero.quiet.some':  '目前沒有活躍的熱帶氣旋，但 {n} 個模式中有 {k} 個顯示未來 5～15 天可能有新系統生成（訊號最強的是 {top}，{p} 的成員）。',
+    'hero.quiet.none':  '目前沒有活躍的熱帶氣旋，{n} 個模式在未來 5～15 天也都沒有明顯的生成訊號。',
+    'hero.quiet.zero':  '目前沒有活躍的熱帶氣旋，{n} 個模式在未來 5～15 天也都沒有預測新系統生成。',
     'hero.live.sub':    '{count} 個活躍系統 · 綜合 {models} 個模式的系集預報，每 10–15 分鐘更新。',
     'hero.live.sub1':   '1 個活躍系統 · 綜合 {models} 個模式的系集預報，每 10–15 分鐘更新。',
     'hero.cta.storm':   '查看預報',
@@ -5624,6 +5790,12 @@ const I18N = {
     'models.stormonly': '只在有颱風時執行',
     'tile.open':        '查看完整預報 →',
     'genesis.teaser':   '下一個颱風可能在哪裡生成？查看 {n} 個模式的系集生成訊號。',
+    'genesis.sum.some': '{n} 個模式中有 {k} 個有生成訊號（至少 10% 的成員預測會有新系統）。最強的是 {top}：{p}。',
+    'genesis.sum.none': '{n} 個模式都沒有明顯的生成訊號（10% 以上的成員才算）。最高的是 {top}：{p}。',
+    'genesis.sum.zero': '這一期 {n} 個模式的所有成員都沒有預測新系統生成。',
+    'genesis.share.note': '分頁上的百分比＝預測會有新系統的成員比例：生成點在 30°N 以南、走進圖中範圍、延續至少 12 小時才算；已經在追蹤的颱風不算。預報長度：GEFS 5 天、ECMWF-ENS 6 或 15 天、其他 15 天。',
+    'steer.teaser':     '大環境的氣流會把颱風往哪裡帶？500 hPa 的風場與太平洋高壓邊緣（5880 線），從現在到 +120 小時。',
+    'steer.open':       '看駛流場 →',
     'genesis.open':     '查看生成潛勢 →',
     'genesis.compare':  '模式比較',
     'genesis.compare.hint': '拖曳分隔線比較兩個模式',
@@ -5794,6 +5966,7 @@ const I18N = {
     'sub.steer':        '駛流場',
     'panel.steer':      '駛流場（500 hPa）',
     'note.steer':       'AIFS-single（ECMWF 的 AI 模式）的 500 hPa 流線、風速（底色）與高度（灰線，每 30 gpm 一條） &nbsp;·&nbsp; 紅線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 深藍線與圓點＝AIFS-single 路徑與颱風在該時刻的位置 &nbsp;·&nbsp; 分頁＝預報時數',
+    'note.steer.env':   'AIFS-single（ECMWF 的 AI 模式）的 500 hPa 流線、風速（底色）與高度（灰線，每 30 gpm 一條） &nbsp;·&nbsp; 紅線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 分頁＝預報時數',
     'score.m.track': '路徑誤差',
     'score.more':     '其他指標：沿路徑、跨路徑與強度',
     'score.m.at': '沿路徑',
@@ -6219,7 +6392,27 @@ function onViewShown(view) {
     Globe.route(view.dataset.view);
     updateWords();
     if (view.dataset.view === 'archive' && archSync) archSync();
+    $$('.seg', view).forEach(seg => {
+        const on = $('.model-tab-btn.active', seg);
+        if (on && on.offsetLeft + on.offsetWidth > seg.scrollLeft + seg.clientWidth)
+            seg.scrollLeft = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2;
+    });
+    if (pendingJump) {
+        const el = document.getElementById(pendingJump);
+        pendingJump = null;
+        if (el && view.contains(el)) jumpTo(el, view);
+    }
 }
+function jumpTo(el, view) {
+    const go = () => el.scrollIntoView({ behavior: 'instant', block: 'start' });
+    const above = $$('img', view).filter(i => i.offsetParent && !i.complete && i.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    let moved = false;                  // 使用者自己捲了就不再搶
+    ['wheel', 'touchstart', 'keydown'].forEach(t => window.addEventListener(t, () => { moved = true; }, { once: true, passive: true }));
+    above.forEach(i => { i.loading = 'eager'; i.addEventListener('load', () => requestAnimationFrame(() => { if (!moved) go(); }), { once: true }); });
+    requestAnimationFrame(go);
+}
+let pendingJump = null;                 // 換頁後要捲到哪個區塊：<a href="#/genesis" data-jump="sec-…">
+document.addEventListener('click', e => { const a = e.target.closest('a[data-jump]'); if (a) pendingJump = a.dataset.jump; });
 
 window.addEventListener('hashchange', () => {
     const route = parseHash(), same = route === currentRoute;

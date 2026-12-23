@@ -4293,6 +4293,57 @@ def _data_source(model_name: str) -> str:
     return 'Google DeepMind Weather Lab'
 
 
+# ── 生成訊號：每個模式有多少比例的成員預測西北太平洋會有新系統 ──────────────────
+# 潛勢圖只看得出「有幾條線」，總覽與分頁要用一個數字講清楚有沒有訊號、強不強
+GENESIS_JSON = os.path.join(OUTPUT_DIR, 'genesis.json')
+GENESIS_SIGNALS: dict = {}          # {顯示名稱: genesis_signal() 的結果}，畫圖時順便算，main() 寫成 GENESIS_JSON
+GENESIS_MAP_EXTENT = (98, 162, 3, 52)
+GENESIS_SIGNAL_LAT = 30.0           # 生成點要在 30N 以南：中高緯度的低壓不是熱帶氣旋生成
+# 各系集的成員數。潛勢檔只列得出有路徑的成員，拿檔裡的成員數當分母，沒訊號時比例會偏高
+GENESIS_N_MEMBERS = {'WN3-C': 64, 'WN2-C r2': 50, 'WN2-C r1': 50, 'GENC': 50, 'WN2-C 1000': 1000,
+                     'AIFS-ENS': 51, 'ECMWF-ENS': 51, 'GEFS': 31}
+
+
+def _is_observed_storm(tid: str) -> bool:
+    """已經在追蹤的颱風（WP312026，或 ECMWF 自己的 28W）。70 號以後是擾動（9x）或模式自己生成的系統。"""
+    m = re.match(r'[A-Z]{2}(\d{2})\d{4}', tid) or re.fullmatch(r'(\d{2})[A-Z]', tid)
+    return bool(m) and int(m.group(1)) < 70
+
+
+def genesis_signal(df: pd.DataFrame, n_members: int) -> dict:
+    """{'hits': 有預測新系統的成員數, 'n': 成員總數, 'share': 百分比}。
+
+    新系統＝還沒有編號、生成點在 100–180E 且 30N 以南、延續至少 CLUSTER_MIN_DURATION_H 小時、
+    而且有走進潛勢圖範圍的路徑；同一個成員預測好幾個也只算一次。"""
+    need = {'track_id', 'sample', 'lat', 'lon', 'lead_time_hours'}
+    n = max(n_members, int(df['sample'].nunique()) if 'sample' in df.columns else 0)
+    hits = 0
+    if need <= set(df.columns) and not df.empty:
+        d = df.dropna(subset=['lat', 'lon', 'lead_time_hours']).copy()
+        d['track_id'] = d['track_id'].astype(str)
+        d = d[~d['track_id'].map(_is_observed_storm)]
+        if not d.empty:
+            keys = ['track_id', 'sample']
+            d = _cut_extratropical(d, keys, 'lead_time_hours').sort_values([*keys, 'lead_time_hours'])
+            d['lon360'] = d['lon'] % 360.0
+            x0, x1, y0, y1 = GENESIS_MAP_EXTENT
+            d['in_map'] = d['lon360'].between(x0, x1) & d['lat'].between(y0, y1)
+            g = d.groupby(keys)
+            first = g[['lat', 'lon360']].first()
+            ok = (first['lat'].between(0, GENESIS_SIGNAL_LAT) & first['lon360'].between(100, 180)
+                  & (g['lead_time_hours'].max() - g['lead_time_hours'].min() >= CLUSTER_MIN_DURATION_H) & g['in_map'].any())
+            hits = int(ok[ok].reset_index()['sample'].nunique())
+    return {'hits': hits, 'n': n, 'share': round(hits * 100 / n, 1) if n else 0.0}
+
+
+def write_genesis_signals(labels: list) -> None:
+    """把這一輪有畫潛勢圖的模式的生成訊號寫成 docs/genesis.json（總覽、生成潛勢頁用）。"""
+    import json
+    with open(GENESIS_JSON, 'w', encoding='utf-8') as fh:
+        json.dump({'models': {k: GENESIS_SIGNALS[k] for k in labels if k in GENESIS_SIGNALS}}, fh, ensure_ascii=False)
+    print('[GENESIS] 生成訊號（成員比例）：' + '、'.join(f'{k} {GENESIS_SIGNALS[k]["share"]:g}%' for k in labels if k in GENESIS_SIGNALS))
+
+
 def plot_genesis_potential_map(csv_path: str, save_path: str, model_name: str = "WN2-C r2",
                                range_hours: int = 360):
     """繪製西太平洋 Ensemble 潛勢預報總覽圖（以 MSLP 著色）。
@@ -4335,6 +4386,11 @@ def plot_genesis_potential_map(csv_path: str, save_path: str, model_name: str = 
     else:
         init_time_str = ''
 
+    try:
+        GENESIS_SIGNALS[model_name] = {**genesis_signal(df, GENESIS_N_MEMBERS.get(model_name, 0)), 'init': init_time_str}
+    except Exception as e:
+        print(f"[GENESIS] {model_name} 生成訊號計算失敗，略過: {e}")
+
     # 只保留西太平洋範圍
     WP_LON_MIN, WP_LON_MAX = 95.0, 170.0
     WP_LAT_MIN, WP_LAT_MAX = 3.0, 53.0
@@ -4344,7 +4400,7 @@ def plot_genesis_potential_map(csv_path: str, save_path: str, model_name: str = 
     if df_wp.empty:
         print("[GENESIS] 西太平洋範圍內無潛勢資料，畫空白圖")
 
-    EXTENT = (98, 162, 3, 52)
+    EXTENT = GENESIS_MAP_EXTENT
 
     if HAS_CARTOPY:
         fig = plt.figure(figsize=(13, 8), facecolor='white')
@@ -4675,6 +4731,11 @@ def plot_large_ensemble_clusters(csv_path: str, save_path: str, model_name: str 
     clusters, noise = cluster_large_ensemble_tracks(df)
     print(f"[CLUSTER] {len(clusters)} 群（{sum(c['named'] for c in clusters)} 個已命名），"
           f"雜訊 {len(noise)} 條")
+    try:
+        name = WNC2_LE_CONFIG['display']
+        GENESIS_SIGNALS[name] = {**genesis_signal(df, GENESIS_N_MEMBERS[name]), 'init': f'{init_dt:%Y-%m-%d-%HZ}'}
+    except Exception as e:
+        print(f"[GENESIS] 1000 成員生成訊號計算失敗，略過: {e}")
     try:
         log_genesis_clusters(clusters, init_dt, n_total, model_name)
     except Exception as e:
@@ -5646,6 +5707,10 @@ def main():
         cluster_path, le_csv = None, None
     if cluster_path:
         genesis_maps.append((WNC2_LE_CONFIG["display"], cluster_path))
+    try:
+        write_genesis_signals([lbl for lbl, _ in genesis_maps])
+    except Exception as e:
+        print(f"[GENESIS] 寫入生成訊號失敗，略過: {e}")
 
     # 1000 成員侵襲機率圖：每顆颱風一張，掛在該颱風第一個模式的 storm dict 上
     # （與模式比較圖同樣是「每顆一份」）。加分項，失敗不影響其他產品
