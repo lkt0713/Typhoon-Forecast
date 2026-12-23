@@ -37,7 +37,7 @@
   - **三層風**：最新一期 AIFS-single 的 850／500／200 hPa 風場，點地圖看那裡的駛流場與垂直風切；有颱風時沿預報路徑移動
   - **系集路徑**：ECMWF-ENS 與 AIFS-ENS 的成員路徑，高度代表預報時間，看得出成員什麼時候開始分歧
   - **雲頂**：以颱風為中心的向日葵 9 號雲頂高度，最近 48 小時每 3 小時一張
-  - 沒有颱風時，系集路徑與雲頂用 2026 年 10 月的 In-Fa 當範例
+  - 有颱風時只顯示現行颱風；沒有颱風時，系集路徑與雲頂用 2026 年 10 月的 In-Fa 當範例
 - **說明**：各分頁的內容、強度分級、更新內容（點頁首的版本號會直接跳過去；資料在 `generate_forecast_website.py` 的 `CHANGELOG`，改版號時一併補上）
 
 **通知**：每次更新會記錄新系統、命名、強度分級變化、預報路徑大幅移動（150 公里以上）、登陸臺灣機率變動（10 個百分點以上）等事件，可用 RSS（[`feed.xml`](https://lkt0713.github.io/Typhoon-Forecast/feed.xml)）或 JSON Feed（[`feed.json`](https://lkt0713.github.io/Typhoon-Forecast/feed.json)）訂閱；設定 `NTFY_TOPIC` 後也會推播到 [ntfy](https://ntfy.sh) 的該主題。

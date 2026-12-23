@@ -7,7 +7,7 @@ import pandas as pd  # type: ignore
 from datetime import datetime, timedelta, timezone
 
 # 網站版號，顯示在頁首語言切換鈕右邊。改版時只動這裡 —— HTML 由 f-string 取值。
-SITE_VERSION = "7.5.0"
+SITE_VERSION = "7.5.1"
 
 # 與 forecast.py 的 COLOR_MAP 同一組色票（灰→藍→綠→琥珀→橘→紅→紫），
 # 網頁上的字卡顏色才會跟地圖上的點對得起來。改色時兩邊要一起改。
@@ -2104,6 +2104,10 @@ CAVEAT_INTENSITY = "Read the intensities here as a trend, not as a forecast of p
 # 新版本加在最前面；第一筆的版本號必須等於 SITE_VERSION（tests/test_site.py 會檢查）。
 # 每點是 (中文, English)，寫給使用者看：說「看得到什麼」，不寫檔名與程式細節。
 CHANGELOG = [
+    ('7.5.1', '2026-12-23', [
+        ('3D Beta：有颱風時只顯示現行颱風，不再列出 In-Fa 範例',
+         '3D Beta: when a storm is active, only active storms are shown and the In-Fa example is hidden'),
+    ]),
     ('7.5.0', '2026-12-23', [
         ('新增「3D Beta」頁：三層風場、系集路徑、雲頂高度的 3D 畫面，可以旋轉、播放、點選位置看數值',
          'New 3D Beta page: three wind layers, ensemble tracks and cloud-top heights in 3D. Rotate, play, and tap to read values'),
@@ -8011,7 +8015,7 @@ const View3D = (function () {
         try {
             const m = await import(new URL(host.dataset.src, document.baseURI).href);
             api = await m.mount(host, {
-                lang: currentLang, mode: wantMode(),
+                lang: currentLang, mode: wantMode(), active: SITE.globe.storms.length > 0,
                 // 目前的畫面寫進網址，可以分享、重新整理
                 onMode: k => { if (here) history.replaceState(null, '', k === 'wind' ? '#/3d' : '#/3d/' + k); },
             });

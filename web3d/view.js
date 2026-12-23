@@ -70,16 +70,15 @@ export async function mount(host, opt = {}) {
   catch (e) { $('msg').textContent = t('nogl'); throw e; }
 
   // ── 資料 ──
-  const live = await get('index.json', Date.now()).then(r => r.json()).catch(() => ({ wind: null, storms: [] }));    // 沒有即時資料就只有範例
+  const live = await get('index.json', Date.now()).then(r => r.json()).catch(() => ({ failed: true, wind: null, storms: [] }));    // 沒有即時資料就只有範例
   const digits = s => s.replace(/\D/g, '');
   const winds = {}, F = {};
   let cur = null, hour = 0, probe = { lat: 23.7, lon: 121 }, follow = true, on = { 200: true, 500: true, 850: true };
-  // 這個畫面有哪些颱風可以選；最後一個一定是 In-Fa 範例
-  function choices(m) {
-    const ex = { id: EXAMPLE, name: t('example') };
-    if (m === 'wind') return !live.wind ? [ex] : [...(live.wind.storms.length ? live.wind.storms : [{ id: 'now', name: t('now') }]), ex];
-    return [...live.storms.filter(s => s[m]), ex];
-  }
+  // 這個畫面有哪些颱風可以選。有現行颱風就只列現行颱風（可能是空的：還沒有這項資料），沒有颱風才放 In-Fa 範例
+  const current = m => m !== 'wind' ? live.storms.filter(s => s[m]) : !live.wind ? [] : live.wind.storms.length ? live.wind.storms : [{ id: 'now', name: t('now') }];
+  const busy = !!opt.active || live.storms.length > 0;      // opt.active：網站上有現行颱風（即時資料載入失敗時也知道）
+  const none = () => !MODES.some(m => choices(m).length);
+  const choices = m => busy ? current(m) : [...current(m), { id: EXAMPLE, name: t('example') }];
   async function windOf(id) {
     const key = id === EXAMPLE ? EXAMPLE : 'now';
     const data = await (winds[key] ||= (key === EXAMPLE ? loadWind('infa.bin') : loadWind(live.wind.file, digits(live.wind.init))).catch(e => { delete winds[key]; throw e; }));
@@ -301,8 +300,13 @@ export async function mount(host, opt = {}) {
     cv.setAttribute('aria-label', t('cv')); setPlay(playing);
     for (const l of LEVELS) { $('n' + l.id).textContent = t('l' + l.id); l.tag.e.textContent = l.id + ' hPa'; }
     tags.forEach(g => { if (g.key) g.e.textContent = t(g.key); else if (g.say) g.e.textContent = g.say(); }); hTag.e.textContent = t('p.high'); stormTag.e.textContent = cur?.name || '';
-    if (!mode) return;
-    const list = choices(mode); $('picks').hidden = list.length < 2; $('note').hidden = list.length > 1; $('note').textContent = t(live.storms.length ? 'notyet' : 'none');
+    if (!mode) { if (none()) $('msg').textContent = t('empty'); return; }
+    const list = choices(mode), wait = MODES.filter(m => !choices(m).length), say = [];
+    $('modes').querySelectorAll('button').forEach(b => { b.disabled = wait.includes(b.dataset.mode); });
+    if (shown === EXAMPLE && list.length < 2) say.push(t(live.failed ? 'notyet' : 'none'));
+    if (busy && list.length === 1 && list[0].id !== 'now') say.push(t('only')(list[0].name));      // 只有一顆就不用選，直接寫名字
+    if (wait.length) say.push(t('wait')(wait.map(m => t('m.' + m)).join(t('and'))));
+    $('picks').hidden = list.length < 2; $('note').hidden = !say.length; $('note').textContent = say.join(t('gap'));
     $('picks').replaceChildren(...list.map(c => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = c.id; b.textContent = c.name; b.setAttribute('aria-pressed', c.id === shown); return b; }));
     if (view) {
       const by = Object.entries(view.inits || {}), same = new Set(by.map(x => x[1])).size < 2;
@@ -315,6 +319,8 @@ export async function mount(host, opt = {}) {
   function setPlay(v) { playing = v; $('play').innerHTML = v ? '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5v15l12-7.5z"/></svg>'; $('play').setAttribute('aria-label', t(v ? 'pause' : 'play')); }
   const press = (box, k, v) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === v));
   async function open(m, id = wanted) {
+    if (none()) { pause(); root.querySelectorAll('.side,.dock,#modes,#lede,#cv').forEach(e => { e.hidden = true; }); words(); return; }      // 有颱風但即時資料都沒有：只留一句說明，不放範例
+    if (!choices(m).length) m = MODES.find(x => choices(x).length);      // 現行颱風還沒有這項資料：改開有資料的畫面
     const my = ++ticket, list = choices(m); if (!list.some(c => c.id === id)) id = list[0].id;
     setPlay(false); $('msg').textContent = t('load'); press($('modes'), 'mode', m); press($('picks'), 'id', id);
     let next = null, data = null;
@@ -401,7 +407,8 @@ export async function mount(host, opt = {}) {
     const ms = now - last; draw(now);
     if (++frames > 60 && dpr > 1 && !playing) { slow = slow * .95 + ms * .05; if (slow > 34 && frames > 150) { dpr = Math.max(1, dpr - .5); uDpr.value = dpr; renderer.setPixelRatio(dpr); size(); frames = slow = 0; } }   // 跑不動就降解析度
   }
-  const resume = () => { if (!raf) { size(); last = performance.now(); frames = slow = 0; raf = requestAnimationFrame(loop); } };
+  const resume = () => { if (!raf && !cv.hidden) {      // 畫布藏起來時不能再畫，換頁會卡住
+    size(); last = performance.now(); frames = slow = 0; raf = requestAnimationFrame(loop); } };
   const pause = () => { cancelAnimationFrame(raf); raf = 0; setPlay(false); };
   words(); size(); camera.position.setFromSpherical(new THREE.Spherical(dist(0, 0), still ? VIEWS.oblique[1] : .05, still ? VIEWS.oblique[0] : 0)).add(ctl.target);
   get('map.json').then(r => r.json()).then(drawMap).catch(e => console.warn('[3D] map', e));
