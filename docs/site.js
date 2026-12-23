@@ -90,6 +90,9 @@ const I18N = {
     'nav.genesis':      'Genesis',
     'nav.about':        'About',
     'nav.archive':      'Archive',
+    'nav.3d':           '3D Beta',
+    'v3d.load':         'Loading the 3D view…',
+    'v3d.fail':         'The 3D view did not load. Check your connection and reload the page. It needs a recent Chrome, Safari or Firefox.',
     'arch.kicker':      'Past storms',
     'arch.title':       'Storm Archive',
     'arch.lead':        'Every storm this site has followed: the real JTWC track, how each model\'s forecasts changed run by run, and how far off they turned out to be. Pick a storm to open it.',
@@ -381,7 +384,7 @@ const I18N = {
     'about.kicker':     'About',
     'about.title':      'How to read this site',
     'about.intro':      'AI and physics-based ensemble forecasts for Western Pacific tropical cyclones, redrawn in one style every 10–15 minutes beside the official forecasts from JTWC, JMA (Japan) and CWA (Taiwan). One model menu switches every chart to the same model.',
-    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, 500 and 850 hPa maps), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li>',
+    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, 500 and 850 hPa maps), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li><li><b>3D Beta</b> — three wind layers, ensemble tracks and cloud-top heights in 3D that you can rotate and play.</li>',
     'about.prob':       'Probabilities on this site are the share of ensemble members that forecast an outcome — a measure of how much the models agree, not an official forecast probability. A deterministic run (AIFS-single, ECMWF HRES, AIGFS, GFS) is a single possible scenario.',
     'about.scale':      'Intensity categories',
     'about.reading':    'Reading the maps',
@@ -432,6 +435,9 @@ const I18N = {
     'nav.genesis':      '生成潛勢',
     'nav.about':        '說明',
     'nav.archive':      '歷史',
+    'nav.3d':           '3D Beta',
+    'v3d.load':         '載入 3D 畫面…',
+    'v3d.fail':         '3D 畫面載入失敗。請檢查網路，再重新整理頁面。需要較新的 Chrome、Safari 或 Firefox。',
     'arch.kicker':      '過往颱風',
     'arch.title':       '颱風歷史存檔',
     'arch.lead':        '本站追蹤過的每一顆颱風：JTWC 的實際路徑、各模式每一期的預報如何變化，以及最後誤差有多大。點一顆颱風打開。',
@@ -723,7 +729,7 @@ const I18N = {
     'about.kicker':     '說明',
     'about.title':      '如何閱讀本站',
     'about.intro':      '彙整 AI 與物理模式對西北太平洋熱帶氣旋的系集預報，每 10–15 分鐘以統一樣式重畫，並與 JTWC、日本氣象廳、中央氣象署的官方預報並列。上方的模式選單可以一次把所有圖切到同一個模式。',
-    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、500 與 850 hPa 高空圖）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與每一年颱風季的成績。</li>',
+    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、500 與 850 hPa 高空圖）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與每一年颱風季的成績。</li><li><b>3D Beta</b>：三層風場、系集路徑與雲頂高度的 3D 畫面，可以旋轉和播放。</li>',
     'about.prob':       '本站的「機率」是系集成員中有多少比例這樣預報，代表模式之間的一致程度，不是官方的機率預報；決定報（AIFS-single、ECMWF HRES、AIGFS、GFS）只是其中一種可能情境。',
     'about.scale':      '強度分級',
     'about.reading':    '圖面說明',
@@ -875,6 +881,7 @@ function applyLang(lang, save = true) {
     updateWords();
     $$('.player').forEach(el => players[el.dataset.animKey] && setPlayBtn(players[el.dataset.animKey]));
     updateTitle();
+    View3D.lang(currentLang);
     NavDrop.fit();                             // 中英文字寬不同，排不排得下要重算
     requestAnimationFrame(updateIndicators);   // 字寬變了，指示塊要重新量
     tickClock();
@@ -1013,6 +1020,7 @@ function parseHash() {
     if (archiveId()) return 'archive';
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     if (ROUTES.includes(h)) return h;
+    if (h.startsWith('3d/') && ROUTES.includes('3d')) return '3d';                      // #/3d/tracks、#/3d/clouds
     if (h.startsWith('archive/') && ROUTES.includes('archive')) return 'archive';      // 沒有這顆颱風：至少到歷史頁
     if (h === 'storm') return ROUTES.find(r => r.startsWith('storm/')) || 'overview';
     return 'overview';
@@ -1080,6 +1088,7 @@ function onViewShown(view) {
     scrollSpy();
     Hero.setActive(view.dataset.view === 'overview' && !Globe.ready);
     Globe.route(view.dataset.view);
+    View3D.route(view.dataset.view);
     updateWords();
     if (view.dataset.view === 'archive' && archSync) archSync();
     $$('.seg', view).forEach(seg => {
@@ -1108,6 +1117,7 @@ window.addEventListener('hashchange', () => {
     const route = parseHash(), same = route === currentRoute;
     show(route, false);                                  // 換頁時由 onViewShown 同步
     if (same && route === 'archive' && archSync) archSync();
+    if (same && route === '3d') View3D.route('3d');
 });
 
 // ── 滑動指示塊（頂部導覽列與模式分頁共用）─────────────────────────
@@ -2544,6 +2554,43 @@ const Hero = (function () {
 })();
 
 // ═════════════════════════════════════════════════════════════════
+//  3D Beta 頁：第一次點開才載入 web3d/view.js（three.js 與地球共用同一份），離開時暫停
+// ═════════════════════════════════════════════════════════════════
+const View3D = (function () {
+    const host = $('#v3d');
+    let api = null, loading = false, here = false;
+    const wantMode = () => (location.hash.match(/^#\/?3d\/(tracks|clouds)$/) || [])[1] || 'wind';
+    async function start() {
+        loading = true;
+        const wait = $('.v3d-wait', host);
+        try {
+            const m = await import(new URL(host.dataset.src, document.baseURI).href);
+            api = await m.mount(host, {
+                lang: currentLang, mode: wantMode(),
+                // 目前的畫面寫進網址，可以分享、重新整理
+                onMode: k => { if (here) history.replaceState(null, '', k === 'wind' ? '#/3d' : '#/3d/' + k); },
+            });
+            api.lang(currentLang);
+            if (!here) api.pause();
+        } catch (e) {
+            console.warn('[3D]', e);
+            if (!host.shadowRoot && wait) { wait.dataset.i18n = 'v3d.fail'; wait.textContent = t('v3d.fail'); }
+        }
+        loading = false;
+    }
+    return {
+        get open() { return here; },
+        lang(l) { if (api) api.lang(l); },
+        route(r) {
+            here = !!host && r === '3d';
+            if (!host) return;
+            if (!here) { if (api) api.pause(); return; }
+            if (api) { api.resume(); api.open(wantMode()); } else if (!loading && !host.shadowRoot) start();
+        },
+    };
+})();
+
+// ═════════════════════════════════════════════════════════════════
 //  3D 地球（v4.1，WebGL 背景）
 //  點陣陸地＋即時晨昏線、颱風雲系 shader、系集平均預報路徑、繞行的衛星。
 //  固定在頁面最底層，跟著捲動換位置／旋轉、跟著滑鼠微微偏轉。
@@ -2992,7 +3039,7 @@ const Globe = (function () {
                 const p = reduced() ? 0 : clamp01(scrollY / Math.max(1, docH));
                 T.x = .5 * hw; T.y = .08 * hv; T.z = -1.3;
                 T.extra += .3 * p;
-                T.op = dark ? (route.startsWith('storm/') ? .14 : .22) : 0;
+                T.op = !dark || route === '3d' ? 0 : route.startsWith('storm/') ? .14 : .22;   // 3D Beta 頁自己有 3D 畫面，地球停下來
             }
             return T;
         }
@@ -3127,11 +3174,12 @@ async function checkUpdate() {
         if (!r.ok) throw new Error(r.status);
         const j = await r.json();
         statusFails = 0;
-        if (j.updated && j.updated !== SITE.updatedIso) { reloadPage(); return; }
+        // 正在看 3D 頁就先不重新整理（會打斷旋轉與播放），離開後下一次檢查再更新
+        if (j.updated && j.updated !== SITE.updatedIso && !View3D.open) { reloadPage(); return; }
         REFRESH_AT = new Date(Date.now() + 2 * 60000);
     } catch (e) {
         statusFails++;
-        if (statusFails >= 2 && location.protocol.startsWith('http')) { reloadPage(); return; }
+        if (statusFails >= 2 && location.protocol.startsWith('http') && !View3D.open) { reloadPage(); return; }
         REFRESH_AT = nextRefresh(new Date());
     } finally {
         checking = false;

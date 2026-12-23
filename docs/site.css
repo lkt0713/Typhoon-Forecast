@@ -914,6 +914,10 @@ footer { border-top: 1px solid var(--border); padding-top: 32px; margin-top: 12p
     .badge-cat, .badge-id, .badge-live, .badge-name { padding: 5px 9px; font-size: .72em; }
 }
 
+/* ── 3D Beta 頁：內容在 shadow DOM 裡（樣式見 web3d/shell.js），這裡只管外框與載入中的文字 ── */
+.v3d { margin: 12px 12px 0; }
+.v3d-wait { display: grid; place-items: center; min-height: max(calc(100svh - var(--header-h) - 32px), 660px); padding: 24px; text-align: center; border-radius: 28px; background: linear-gradient(#06101f, #0f2c4a); color: #a9bfd4; }
+
 /* ── 3D 地球（v4.1）：固定在整個頁面最底層，WebGL 載好才加 html.has-globe ──
    深色主題時地球一路跟著捲動當背景；淺色主題只在總覽的深色主視覺卡片裡出現，
    由 JS 用 clip-path 裁到 hero 的範圍（含圓角）。 */
@@ -1481,7 +1485,10 @@ footer { border-top: 0; padding: 0 24px 16px; margin-top: 24px; }
         left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
         border-radius: 30px; padding: 6px; box-shadow: var(--glass-spec), var(--shadow-lg);
     }
-    .bottom-nav a { border-radius: 24px; font-weight: 600; color: var(--text-2); }
+    .bottom-nav a { border-radius: 24px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+    /* 有颱風時共六格：窄螢幕縮小間距與字距，「生成潛勢」才不會折成兩行 */
+    .bottom-nav:has(a:nth-child(6)) { gap: 2px; }
+    .bottom-nav:has(a:nth-child(6)) a { padding-inline: 0; font-size: clamp(.6em, 2.95vw, .66em); }
     .bottom-nav a.active { color: var(--accent); background: var(--glass-hi); box-shadow: var(--glass-spec); }
     [data-theme="dark"] .bottom-nav a.active { color: #fff; background: rgba(255,255,255,.16); }
     .storm-hero { padding: 28px 24px; }
