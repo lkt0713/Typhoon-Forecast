@@ -207,6 +207,37 @@ def check_new_year() -> list[str]:
     return problems
 
 
+def check_genesis_signal() -> list[str]:
+    """生成訊號：哪些路徑算「新系統」、分母用系集成員數、封面換成有訊號的模式。"""
+    import json
+    import pandas as pd
+    problems = []
+    def tr(tid, s, pts):
+        return [dict(track_id=tid, sample=s, lat=a, lon=o, lead_time_hours=6 * i) for i, (a, o) in enumerate(pts)]
+    wp = [(10, 140), (11, 139), (12, 138)]
+    rows = (tr('7', 0, wp) + tr('8', 0, wp)                          # 同一個成員兩個系統，只算一次
+            + tr('71W', 1, wp) + tr('WP962026(4)', 2, wp)            # ECMWF 自己生成的、擾動：算
+            + tr('WP312026', 3, wp) + tr('28W', 4, wp)               # 已經有編號：不算
+            + tr('9', 5, wp[:2]) + tr('9', 6, [(45, 150)] * 4) + tr('9', 7, [(10, -60)] * 4))   # 太短、中緯度、大西洋：不算
+    got = f.genesis_signal(pd.DataFrame(rows), 50)
+    if (got['hits'], got['n'], got['share']) != (3, 50, 6.0):
+        problems.append(f'生成訊號 {got}，應為 3/50')
+    if f.genesis_signal(pd.DataFrame(), 64) != {'hits': 0, 'n': 64, 'share': 0.0}:
+        problems.append('空的潛勢檔應該是 0/64')
+    entries = [('WN3-C', 'a.png'), ('GENC', 'b.png')]
+    with tempfile.TemporaryDirectory() as tmp:
+        for shares, lead, strong in (((0, 9.6), 'GENC', ['GENC']), ((12, 40), 'WN3-C', ['WN3-C', 'GENC']), ((0, 0), 'WN3-C', [])):
+            with open(os.path.join(tmp, 'genesis.json'), 'w') as fh:
+                json.dump({'models': {m: {'share': v} for (m, _), v in zip(entries, shares)}}, fh)
+            s = g.GenesisSignals(tmp, entries)
+            if (s.lead, s.strong) != (lead, strong):
+                problems.append(f'生成訊號 {shares}：封面 {s.lead}、有訊號 {s.strong}，應為 {lead}、{strong}')
+        os.remove(os.path.join(tmp, 'genesis.json'))
+        if g.GenesisSignals(tmp, entries).known:
+            problems.append('沒有 genesis.json 時不該有數字')
+    return problems
+
+
 def check_phone_charts(docs: str) -> list[str]:
     """手機會藏起 .sc-desk：每張折線圖都要有對應的 .sc-phone，否則手機上只剩圖例。"""
     problems = []
@@ -233,6 +264,7 @@ def main() -> int:
         bad += [f'[空站] {p}' for p in check_html(h, empty, [])]
         bad += [f'[換日線] {p}' for p in check_dateline()]
         bad += [f'[跨年] {p}' for p in check_new_year()]
+        bad += [f'[生成訊號] {p}' for p in check_genesis_signal()]
 
         # 2. 用 docs/ 重建目前的網站
         src = os.path.join(ROOT, 'docs')
