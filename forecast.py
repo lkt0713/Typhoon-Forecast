@@ -15,7 +15,16 @@ from matplotlib.legend_handler import HandlerTuple # type: ignore
 from matplotlib.legend import Legend # type: ignore
 from matplotlib.offsetbox import DrawingArea # type: ignore
 import matplotlib.ticker as mticker # type: ignore
+from matplotlib import font_manager # type: ignore
 import re
+
+# 圖裡的中文字：更新用的主機沒有中文字型，repo 自帶 Noto Sans TC（SIL OFL 授權，只留 Big5 常用字）。
+# 英數照舊用 DejaVu Sans，DejaVu 沒有的字才落到 Noto，所以原本的版面不變。
+FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+for _fn in ('NotoSansTC-Regular.ttf', 'NotoSansTC-Bold.ttf'):
+    if os.path.exists(os.path.join(FONT_DIR, _fn)):
+        font_manager.fontManager.addfont(os.path.join(FONT_DIR, _fn))
+plt.rcParams['font.family'] = ['DejaVu Sans', 'Noto Sans TC']
 
 # Target timestamp — auto-derived from current UTC time.
 # 實測 2026-10-16 12Z 上架時間：WN2-C r2／r1（含潛勢）+6h15～6h20、GENC +7h05，
@@ -612,14 +621,14 @@ def _track_source_legend(ax, model_name: str, fontsize: float = 9, ms: float = 1
                       markerfacecolor='white', markeredgecolor=MEAN_COLOR,
                       markeredgewidth=1.4),
     ]
-    labels = ['Ensemble Members', f'{model_name} Mean']
+    labels = ['系集成員 Members', f'{model_name} 平均 Mean']
     if det_label:
         handles.append(mlines.Line2D([], [], color=DET_COLOR, marker='o', ms=ms * 0.55,
                                      lw=2.6, markerfacecolor='white',
                                      markeredgecolor=DET_COLOR, markeredgewidth=1.4))
         labels.append(det_label)
     handles.append(_init_legend_handle(ms))
-    labels.append('Init Position')
+    labels.append('起報位置 Init position')
     leg = ax.legend(handles=handles, labels=labels, loc='upper left',
                     fontsize=fontsize, borderpad=0.7, labelspacing=0.42,
                     handlelength=1.4, handletextpad=0.7,
@@ -629,7 +638,7 @@ def _track_source_legend(ax, model_name: str, fontsize: float = 9, ms: float = 1
 
     int_handles = _intensity_legend_handles(ms=ms * 0.6, style=intensity_style)
     int_leg = Legend(ax, int_handles, [h.get_label() for h in int_handles],
-                     title='Intensity', fontsize=fontsize * 0.92, ncol=4,
+                     title='強度 Intensity', fontsize=fontsize * 0.92, ncol=4,
                      title_fontsize=fontsize, labelspacing=0.3, columnspacing=1.0,
                      handlelength=1.4 if intensity_style == 'line' else 0.9,
                      handletextpad=0.4, borderpad=0, alignment='left')
@@ -1277,8 +1286,8 @@ def generate_frame_sequence(df: pd.DataFrame, mean_df: pd.DataFrame, init_time: 
         time_str = pd.to_datetime(current_time).strftime('%Y-%m-%d %H:%M UTC')
         init_str = pd.to_datetime(init_time).strftime('%Y-%m-%d %H:%M UTC')
         _set_map_titles(ax,
-                        f"{model_name}  ·  {track_id}  Track Evolution",
-                        f"Valid {time_str}\nInit {init_str}",
+                        f"{model_name}  ·  {track_id}  路徑演變 Track Evolution",
+                        f"有效時間 Valid {time_str}\n起報 Init {init_str}",
                         main_size=12.5, right_size=8)
         plt.tight_layout(pad=0.6)
         # 幀存 WebP：網頁播放器逐張載入，PNG 一幀 300–800 KB，WebP 約小 3–5 倍、肉眼看不出差別
@@ -1537,7 +1546,7 @@ def load_large_ensemble_radii(csv_path: str, track_id: str) -> list:
 
 def plot_strike_probability(tracks: list, init_time, track_id: str, save_path: str,
                             model_name: str, n_members: int | None = None,
-                            title: str = 'Strike Probability', subtitle: str | None = None,
+                            title: str = '侵襲機率 Strike Probability', subtitle: str | None = None,
                             field=None, extent_tracks: list | None = None) -> str | None:
     """畫侵襲機率圖。tracks 為 [(lons, lats[, lead_hours]), ...]（原始經度即可）；回傳存檔路徑或 None。"""
     if not HAS_CARTOPY or not tracks:
@@ -1598,8 +1607,8 @@ def plot_strike_probability(tracks: list, init_time, track_id: str, save_path: s
     # 主標題＋灰色副標，兩行都靠左；副標貼在軸框正上方，主標題用 pad 讓出一行
     ax.set_title(f"{model_name}  ·  {track_id}  {title}", loc='left',
                  fontsize=15, fontweight='bold', color=TEXT_DARK, pad=24)
-    ax.text(0, 1.012, f"Init {init_str}  ·  {n} members  ·  " + (subtitle or
-            f"{STRIKE_RADIUS_DEG:g}° track buffer  ·  {STRIKE_RES:g}° grid"),
+    ax.text(0, 1.012, f"起報 Init {init_str}  ·  {n} 個成員 members  ·  " + (subtitle or
+            f"路徑 {STRIKE_RADIUS_DEG:g}° 內 track within {STRIKE_RADIUS_DEG:g}°  ·  格點 grid {STRIKE_RES:g}°"),
             transform=ax.transAxes, ha='left', va='bottom', fontsize=9.5, color=TEXT_MUTED)
     _watermark(ax, side='right')
     plt.savefig(save_path, dpi=FIG_DPI, bbox_inches='tight', facecolor='white', pad_inches=0.12)
@@ -1888,7 +1897,7 @@ def plot_intensity_plume(series: list, init_time, track_id: str, save_path: str,
     alpha = float(np.clip(12.0 / max(len(series), 1), 0.04, 0.35))
     fig, (ax_w, ax_p) = plt.subplots(2, 1, figsize=(10, 7.2), sharex=True,
                                      gridspec_kw={'height_ratios': [2.2, 1]}, facecolor='white')
-    if not _plume_panel(ax_w, series, 1, init, n, 'Max sustained wind (kt)', alpha):
+    if not _plume_panel(ax_w, series, 1, init, n, '最大風速 Max wind (kt)', alpha):
         plt.close(fig)
         return None, None
     ymax = ax_w.get_ylim()[1]
@@ -1903,9 +1912,9 @@ def plot_intensity_plume(series: list, init_time, track_id: str, save_path: str,
         ax_w.text(1.005, (lo + min(hi, ymax)) / 2, cat, transform=ax_w.get_yaxis_transform(),
                   ha='left', va='center', fontsize=7.5, color=COLOR_MAP[cat], fontweight='bold')
     ax_w.set_ylim(0, ymax)
-    has_p = _plume_panel(ax_p, series, 2, init, n, 'Min. pressure (hPa)', alpha)
+    has_p = _plume_panel(ax_p, series, 2, init, n, '最低氣壓 Min. pressure (hPa)', alpha)
     if not has_p:
-        ax_p.text(0.5, 0.5, 'No pressure data', transform=ax_p.transAxes, ha='center',
+        ax_p.text(0.5, 0.5, '沒有氣壓資料 No pressure data', transform=ax_p.transAxes, ha='center',
                   va='center', color=TEXT_MUTED, fontsize=9)
 
     has_det = det is not None and np.isfinite(det[1]).sum() >= 2
@@ -1925,9 +1934,9 @@ def plot_intensity_plume(series: list, init_time, track_id: str, save_path: str,
     peaks = np.array([np.nanmax(w) for _, w, _ in series if np.isfinite(w).any()])
     info = []
     if ri is not None:
-        info.append(f"RI probability (≥{RI_KT:.0f} kt / {RI_WINDOW_H:.0f} h): {ri:.0f}%")
+        info.append(f"快速增強機率 RI (≥{RI_KT:.0f} kt / {RI_WINDOW_H:.0f} h): {ri:.0f}%")
     if peaks.size:
-        info.append(f"Peak wind median {np.median(peaks):.0f} kt "
+        info.append(f"巔峰風速中位數 Median peak {np.median(peaks):.0f} kt "
                     f"(10–90%: {np.percentile(peaks, 10):.0f}–{np.percentile(peaks, 90):.0f})")
     if info:
         # 放在標題列右側（軸框外）：不擋到峰值附近的成員線
@@ -1936,10 +1945,10 @@ def plot_intensity_plume(series: list, init_time, track_id: str, save_path: str,
     handles = [mlines.Line2D([], [], color=PLUME_MEMBER_COLOR, lw=1, alpha=0.6),
                mlines.Line2D([], [], color=MEAN_COLOR, lw=2.4),
                mpatches.Patch(color=PLUME_BAND_COLOR, alpha=0.22)]
-    labels = ['Members', 'Median', '10–90%']
+    labels = ['成員 Members', '中位數 Median', '10–90%']
     if has_det:
         handles.append(mlines.Line2D([], [], color=DET_COLOR, lw=2.2))
-        labels.append(det_name or 'Deterministic')
+        labels.append(det_name or '決定報 Deterministic')
     leg = ax_w.legend(handles, labels, loc='upper right',
                       fontsize=8, ncol=len(labels), handlelength=1.4, columnspacing=1.0, **LEGEND_KW)
     _style_legend(leg)
@@ -1949,12 +1958,12 @@ def plot_intensity_plume(series: list, init_time, track_id: str, save_path: str,
     days = (ax_p.get_xlim()[1] - ax_p.get_xlim()[0])
     if days > 9:
         ax_p.xaxis.set_major_locator(mdates.DayLocator(interval=2))
-    ax_p.set_xlabel('Valid date (UTC)', color=TEXT_MUTED, fontsize=9)
+    ax_p.set_xlabel('日期 Valid date (UTC)', color=TEXT_MUTED, fontsize=9)
 
     init_str = init.strftime('%Y-%m-%d %H:%M UTC')
-    ax_w.set_title(f"{model_name}  ·  {track_id}  Intensity Forecast", loc='left',
+    ax_w.set_title(f"{model_name}  ·  {track_id}  強度預報 Intensity Forecast", loc='left',
                    fontsize=15, fontweight='bold', color=TEXT_DARK, pad=24)
-    ax_w.text(0, 1.015, f"Init {init_str}  ·  {n} members", transform=ax_w.transAxes,
+    ax_w.text(0, 1.015, f"起報 Init {init_str}  ·  {n} 個成員 members", transform=ax_w.transAxes,
               ha='left', va='bottom', fontsize=9.5, color=TEXT_MUTED)
     ax_p.text(0.995, 0.03, 'By Pillar', transform=ax_p.transAxes, ha='right', va='bottom',
               fontsize=7, style='italic', color=TEXT_MUTED, zorder=10)
@@ -2030,7 +2039,7 @@ def load_trend_means(cfg: dict, cycle, track_id: str, det: bool = False) -> list
 
 def plot_track_trend(entries: list, track_id: str, save_path: str, model_name: str,
                      colors: list = TREND_CMAP_COLORS, latest_color: str = MEAN_COLOR,
-                     track_kind: str = 'Ensemble mean') -> str | None:
+                     track_kind: str = '系集平均 Ensemble mean') -> str | None:
     """所有期數的路徑疊圖（系集平均或決定報）；少於兩期時不畫（回 None）。"""
     import matplotlib.dates as mdates  # type: ignore
     from matplotlib.colors import LinearSegmentedColormap, Normalize  # type: ignore
@@ -2080,7 +2089,7 @@ def plot_track_trend(entries: list, track_id: str, save_path: str, model_name: s
     handles = [mlines.Line2D([], [], color=latest_color, lw=2.6, marker='o', ms=5,
                              markerfacecolor='white', markeredgecolor=latest_color),
                mlines.Line2D([], [], color=cmap(0.5), lw=1.6)]
-    leg = ax.legend(handles, [f'Latest  {last_s}', f'Earlier cycles (from {first_s})'],
+    leg = ax.legend(handles, [f'最新一期 Latest  {last_s}', f'之前各期 Earlier runs（{first_s} 起）'],
                     loc='upper left', fontsize=9, borderpad=0.7, labelspacing=0.42,
                     handlelength=2.0, **LEGEND_KW)
     _style_legend(leg)
@@ -2099,14 +2108,14 @@ def plot_track_trend(entries: list, track_id: str, save_path: str, model_name: s
     cb.set_ticks([tnum[i] for i in idx])
     cb.ax.xaxis.set_ticks(tnum, minor=True)
     cb.ax.xaxis.set_major_formatter(mdates.DateFormatter('%m/%d %HZ'))
-    cb.set_label('Init time (older → newer)', color=TEXT_MUTED, fontsize=9)
+    cb.set_label('起報時間（舊 → 新）Init time (older → newer)', color=TEXT_MUTED, fontsize=9)
     cb.ax.tick_params(labelsize=8, colors=TEXT_DARK)
     cb.outline.set_edgecolor(BOX_EDGE)
 
-    ax.set_title(f"{model_name}  ·  {track_id}  Track Trend", loc='left',
+    ax.set_title(f"{model_name}  ·  {track_id}  路徑趨勢 Track Trend", loc='left',
                  fontsize=15, fontweight='bold', color=TEXT_DARK, pad=24)
-    ax.text(0, 1.012, f"{track_kind} tracks of all {len(entries)} cycles  ·  {first_s} → {last_s}  ·  "
-            "Hollow dots = 24-hr steps of the latest", transform=ax.transAxes,
+    ax.text(0, 1.012, f"{track_kind}  ·  共 {len(entries)} 期 runs  ·  {first_s} → {last_s}  ·  "
+            "空心點＝每 24 小時 dots = 24 h", transform=ax.transAxes,
             ha='left', va='bottom', fontsize=9.5, color=TEXT_MUTED)
     _watermark(ax, side='right')
     plt.savefig(save_path, dpi=200, bbox_inches='tight', facecolor='white', pad_inches=0.12)
@@ -2677,10 +2686,10 @@ def plot_official_map(tid: str, fcs: list, save_path: str) -> str | None:
     leg = ax.legend(handles, labels, loc='upper left', fontsize=9, borderpad=0.7, labelspacing=0.42, **LEGEND_KW)
     _style_legend(leg)
     name = next((f['name'] for f in fcs if f.get('name')), None)
-    ax.set_title(f"Official Forecasts  ·  {tid}" + (f" ({str(name).upper()})" if name else ''), loc='left',
-                 fontsize=15, fontweight='bold', color=TEXT_DARK, pad=24)
-    ax.text(0, 1.012, "JTWC 1-min winds  ·  JMA / CWA 10-min winds  ·  Labels = valid time (day/hour UTC)  ·  "
-            "ET = becomes extratropical, not drawn after that",
+    ax.set_title(f"官方預報比較 Official Forecasts  ·  {tid}" + (f" ({str(name).upper()})" if name else ''), loc='left',
+                 fontsize=15, fontweight='bold', color=TEXT_DARK, pad=38)
+    ax.text(0, 1.012, "標籤＝日/時 UTC Labels = day/hour UTC  ·  JTWC 1 分鐘 1-min、JMA／CWA 10 分鐘平均風 10-min winds\n"
+            "ET＝變性為溫帶氣旋，之後不畫 ET = becomes extratropical, not drawn after that",
             transform=ax.transAxes, ha='left', va='bottom', fontsize=9.5, color=TEXT_MUTED)
     _watermark(ax, side='right')
     plt.savefig(save_path, dpi=200, bbox_inches='tight', facecolor='white', pad_inches=0.12)
@@ -2846,9 +2855,9 @@ def plot_ohc_map(date, lat, lon, tchp, storms_now: list, save_path: str, source:
     cb.ax.set_title('kJ/cm²', fontsize=9, color=TEXT_DARK, pad=8)
     cb.ax.tick_params(labelsize=8.5, colors=TEXT_DARK)
     src = 'CMEMS (Copernicus Marine) 1/12°' if source == 'CMEMS' else 'HYCOM (US Navy)'
-    ax.set_title(f"Ocean Heat Content (OHC)  ·  {pd.Timestamp(date):%Y/%m/%d}", loc='left',
+    ax.set_title(f"海洋熱含量 Ocean Heat Content (OHC)  ·  {pd.Timestamp(date):%Y/%m/%d}", loc='left',
                  fontsize=14, fontweight='bold', color=TEXT_DARK, pad=22)
-    ax.text(0, 1.012, f"Heat above 26 °C  ·  {src}  ·  dot = JTWC position, solid = past track, dashed = JTWC forecast",
+    ax.text(0, 1.012, f"26°C 以上的熱量 Heat above 26°C  ·  {src}  ·  圓點＝現在 now、實線＝過去 past、虛線＝JTWC 預報 forecast",
             transform=ax.transAxes,
             ha='left', va='bottom', fontsize=8.5, color=TEXT_MUTED)
     plt.savefig(save_path, dpi=150, bbox_inches='tight', facecolor='white', pad_inches=0.12)
@@ -2932,7 +2941,7 @@ def plot_ohc_track_chart(tid: str, name: str, wt, series: list, date, source: st
         ax.scatter(land, [top * 0.02] * len(land), s=30, marker='s', color='#8A99A8', edgecolors='white', linewidths=0.8, zorder=4)
     ax.set_xlim(-3, max(lead) + 3)
     ax.set_ylim(0, top)
-    ax.set_ylabel('Ocean heat content (kJ/cm²)', color=TEXT_DARK, fontsize=10)
+    ax.set_ylabel('海洋熱含量 OHC (kJ/cm²)', color=TEXT_DARK, fontsize=10)
     ticks = [h for h in lead if h % 24 == 0]
     ax.set_xticks(ticks)
     ax.set_xticklabels([f"+{h} h\n{pd.Timestamp(wt) + pd.Timedelta(hours=h):%m/%d %HZ}" for h in ticks],
@@ -2942,13 +2951,13 @@ def plot_ohc_track_chart(tid: str, name: str, wt, series: list, date, source: st
         sp.set_color(BOX_EDGE)
     handles = [mlines.Line2D([], [], color=MEAN_COLOR, lw=2.4, marker='o', ms=6, markeredgecolor='white'),
                mlines.Line2D([], [], color='#8A99A8', lw=0, marker='s', ms=7, markeredgecolor='white')]
-    labels = [f'Ocean heat content under the forecast center (±{OHC_BOX_DEG:g}° mean)', 'Land or water colder than 26 °C']
+    labels = [f'預報中心底下的海洋熱含量 OHC under the forecast center (±{OHC_BOX_DEG:g}°)', '陸地或低於 26°C Land or water below 26°C']
     leg = ax.legend(handles, labels, loc='upper left', fontsize=8, ncol=2, borderpad=0.6, **LEGEND_KW)
     _style_legend(leg)
-    ax.set_title(f"{tid} ({name})  Ocean Heat Content along the JTWC Forecast Track", loc='left',
+    ax.set_title(f"{tid} ({name})  沿路徑的海洋熱含量 OHC along the Track", loc='left',
                  fontsize=13.5, fontweight='bold', color=TEXT_DARK, pad=22)
-    ax.text(0, 1.015, f"JTWC forecast {pd.Timestamp(wt):%Y-%m-%d %HZ}  ·  {source} ocean analysis "
-            f"{pd.Timestamp(date):%Y-%m-%d} (daily snapshot)  ·  Dashed = {OHC_THRESHOLD} kJ/cm² intensification threshold",
+    ax.text(0, 1.015, f"JTWC 預報 forecast {pd.Timestamp(wt):%Y-%m-%d %HZ}  ·  {source} 海洋分析 analysis "
+            f"{pd.Timestamp(date):%Y-%m-%d}  ·  虛線 dashed＝{OHC_THRESHOLD}，有利增強 favors strengthening",
             transform=ax.transAxes, ha='left', va='bottom', fontsize=8.5, color=TEXT_MUTED)
     _watermark(ax, side='right')
     plt.savefig(save_path, dpi=140, bbox_inches='tight', facecolor='white', pad_inches=0.12)
@@ -3001,7 +3010,7 @@ SAT_HALF_LON, SAT_HALF_LAT = 7.0, 5.25       # 只看颱風本身（不畫路徑
 SAT_FRAMES = 18                          # 動畫幀數：每 10 分鐘一幀，共 3 小時
 SAT_FRAME_DPI = 130
 SAT_DIR_PREFIX = "satellite_frames_"
-SAT_STYLE_VERSION = 3                    # 改了圖的樣式就加 1，下一輪會把現有的幀全部重畫
+SAT_STYLE_VERSION = 4                    # 改了圖的樣式就加 1，下一輪會把現有的幀全部重畫
 SAT_VMIN, SAT_VMAX = -90, 40             # 色階範圍（°C）
 SAT_STYLES = [('Enhanced IR', 'IR'), ('Grayscale IR', 'Gray')]   # (網頁分頁標籤, 檔名後綴)
 # 彩色強化：−30 °C 以上照黑白，以下依溫度分段上色（顏色順序同 CIRA 的 Rainbow IR）
@@ -3058,8 +3067,8 @@ def plot_satellite_map(tb, extent, valid, st: dict, style: str, save_path: str) 
     cb.ax.set_title('°C', fontsize=9, color=TEXT_DARK, pad=8)
     cb.ax.tick_params(labelsize=8.5, colors=TEXT_DARK)
     tw = pd.Timestamp(valid) + pd.Timedelta(hours=8)
-    _set_map_titles(ax, f"Himawari-9 Infrared  ·  {pd.Timestamp(valid):%Y/%m/%d %H:%M} UTC",
-                    f"{st['name']} · {tw:%m/%d %H:%M} Taiwan time · Band 13 (10.4 µm) cloud-top temperature")
+    _set_map_titles(ax, f"向日葵 9 號紅外線 Himawari-9 Infrared  ·  {pd.Timestamp(valid):%Y/%m/%d %H:%M} UTC",
+                    f"{st['name']} · {tw:%m/%d %H:%M} 臺灣時間 Taiwan time · 雲頂溫度 cloud-top temperature (Band 13, 10.4 µm)")
     _watermark(ax)
     plt.savefig(save_path, dpi=SAT_FRAME_DPI, bbox_inches='tight', facecolor='white', pad_inches=0.12,
                 pil_kwargs={'quality': FRAME_WEBP_QUALITY, 'method': 6})
@@ -3127,16 +3136,33 @@ def make_satellite_maps(storms: list) -> dict:
     return out
 
 
-# ── 駛流場（ECMWF HRES 500 hPa 高度與風場）────────────────────────────
-# 每個時距一張西北太平洋圖：500 hPa 流線＋風速、等高線與 5880 gpm 線（太平洋高壓的邊緣），
-# 疊上同一期 ECMWF HRES 的颱風路徑與該時刻位置，看颱風被什麼氣流帶著走。
-# 一期只畫一次：STEER_MARK 記著畫過的起報時間與颱風，沒變就沿用現有圖檔。
+# ── 高空圖：500 hPa（駛流場）與 850 hPa ─────────────────────────────────
+# 每個時距各一張西北太平洋圖，疊上同一期 AIFS-single 的颱風路徑與該時刻位置：
+#   500 hPa：高度填色（每 6 dam 一色，5880 線＝太平洋高壓的邊緣）＋風標＋海平面氣壓線
+#   850 hPa：氣溫填色＋等溫線＋風標＋地面高低壓中心
+# 配色照 Tropical Tidbits 的 ECMWF 圖。一期只畫一次：STEER_MARK 記著畫過的起報時間與颱風，
+# 沒變就沿用現有圖檔；改了圖的樣式就把 STEER_STYLE 加 1，下一輪會重畫。
 STEER_EXTENT = (100, 180, 0, 50)
 STEER_PREFIX = "WP_Steering_"
+T850_PREFIX = "WP_T850_"
 STEER_MARK = os.path.join(OUTPUT_DIR, "WP_Steering.json")
-STEER_RAW = os.path.join("__pycache__", "steering_500.grib2")
+STEER_RAW = os.path.join("__pycache__", "upper_air.grib2")
 STEER_5880 = 5880.0
 STEER_MODEL = "aifs-single"      # 標記檔裡記著用哪個模式畫的；換模式就重畫
+STEER_STYLE = 2
+# 500 hPa 高度（dam）：468–600 每 6 dam 一色，頭尾各多一色給範圍外
+HGT_LEVELS = list(range(468, 601, 6))
+HGT_COLORS = ['#96FEC6', '#B8FBD7', '#DFFDEC', '#F7DFF7', '#F6C0FF', '#E9A2FC', '#B487E8', '#7969D9', '#3F4CCE',
+              '#0266CD', '#0597DE', '#00CCEA', '#00FFFF', '#05C87B', '#08A034', '#057E01', '#45A200', '#A9D800',
+              '#FFFF00', '#FBCC06', '#FE6400', '#E8130B', '#A10200', '#7B0151']
+# 850 hPa 氣溫（°C）：-40 到 40 每 1 度一色；0 度是青色與綠色的分界
+T850_LEVELS = list(range(-40, 41))
+T850_COLORS = ('F11286 EE1586 EB1886 E51D86 E12286 DC2686 D42D85 D42E86 CD3489 CC3F90 CA4B98 CC58A4 CC64AD CC74BA BD72BD '
+               'AD69BA 985EB2 8855AE 734AA7 7A51AC 896BB8 9D88C8 ADA1D4 BDBAE2 BDC2E7 A8ABE0 8F90D4 7478CA 595DC1 494CB9 '
+               '4656C6 4262D2 3C6BDE 3A76EA 3384F7 279BFF 1DB3FE 14CCFF 0DDFFE 04F8FF '
+               '60ECAB 61DE8A 50D072 41C55A 32BA48 23AF30 12A318 14A010 3AAE1D 5CBB31 7BC940 9FD64F C7E965 E5F373 FEFA7E '
+               'FDE973 FBD66A F9C361 F7B258 F69C4A EC8339 EA6C37 DF4D2C D3361F C31F0D C11F0E B61F16 A91D22 9A1B2D 981F38 '
+               'A82C41 B73F50 C55262 D55B6E E26D82 E682A0 E68EBE ECA1DD F3B0ED F3B2EE').split()
 
 
 def _steer_tracks(storms: list) -> tuple:
@@ -3155,34 +3181,104 @@ def _steer_tracks(storms: list) -> tuple:
     return (cycle.to_pydatetime() if cycle is not None else None), tracks
 
 
-def plot_steering_map(f: dict, step: int, cycle, tracks: dict, save_path: str) -> str:
-    lon, lat = f['lon'], f['lat']
-    spd = np.hypot(f['u'], f['v']) * 1.94384          # m/s → kt
-    fig = plt.figure(figsize=(11, 7.6), facecolor='white')
+def _band_cmap(colors: list, levels: list):
+    """[低於範圍, 各級距…, 高於範圍] 的色票 → contourf 用的 (cmap, norm)。"""
+    from matplotlib.colors import BoundaryNorm, ListedColormap  # type: ignore
+    cmap = ListedColormap(colors[1:-1])
+    cmap.set_under(colors[0])
+    cmap.set_over(colors[-1])
+    return cmap, BoundaryNorm(levels, cmap.N)
+
+
+def _pressure_centers(msl: np.ndarray, lat: np.ndarray, lon: np.ndarray, hide=None) -> list:
+    """海平面氣壓的高低壓中心：[(lat, lon, hPa, 'H'|'L'), ...]。
+
+    先平滑，再找周圍 7 度內的極值；要比那一圈的平均高（低）1.5 hPa 以上，而且高壓至少 1018、
+    低壓至多 1015 hPa 才標，免得標出一堆熱帶陸地上的小極值與高壓之間的鞍部。
+    hide 是 True 的格點（高原：換算到海平面的氣壓不可靠）與圖框邊緣 2 度內不標。"""
+    from scipy import ndimage  # type: ignore
+    res = float(abs(lat[1] - lat[0]))
+    win = int(round(7.0 / res)) * 2 + 1
+    s = ndimage.gaussian_filter(msl, 0.75 / res)
+    mean = ndimage.uniform_filter(s, win)
+    x0, x1, y0, y1 = STEER_EXTENT
+    lat2, lon2 = np.meshgrid(lat, lon, indexing='ij')
+    ok = (lon2 > x0 + 2) & (lon2 < x1 - 2) & (lat2 > y0 + 2) & (lat2 < y1 - 2)
+    if hide is not None:
+        ok &= ~hide
+    out = []
+    for kind, ext, sign in (('H', ndimage.maximum_filter(s, win), 1), ('L', ndimage.minimum_filter(s, win), -1)):
+        level = s >= 1018 if kind == 'H' else s <= 1015
+        for j, i in zip(*np.where((s == ext) & (sign * (s - mean) >= 1.5) & level & ok)):
+            out.append((float(lat[j]), float(lon[i]), float(msl[j, i]), kind))
+    # 同一個高（低）壓常有好幾個小極值：由強到弱挑，離已選的同類中心不到 15 度的不標
+    keep = []
+    for c in sorted(out, key=lambda c: -c[2] if c[3] == 'H' else c[2]):
+        if all(c[3] != k[3] or np.hypot(c[0] - k[0], (c[1] - k[1]) * np.cos(np.radians(c[0]))) >= 15 for k in keep):
+            keep.append(c)
+    return keep
+
+
+def _shrink_png(path: str, keep: list) -> None:
+    """改存成 256 色的 PNG，檔案只剩四分之一。keep（色標與路徑的顏色）原色保留，其餘色格給線條與字的邊緣。"""
+    try:
+        from PIL import Image  # type: ignore
+        im = Image.open(path).convert('RGB')
+        fixed = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in dict.fromkeys(c.upper() for c in keep)]
+        rest = im.quantize(256 - len(fixed), dither=Image.Dither.NONE).getpalette()
+        pal = np.array(([v for rgb in fixed for v in rgb] + rest)[:768], dtype=np.int32).reshape(-1, 3)
+        # Pillow 套現成色盤時用的是近似比對，會把白底與色標換成相近色，所以自己找最接近的顏色
+        px = np.asarray(im, dtype=np.int32)
+        uniq, inv = np.unique((px[..., 0] << 16) | (px[..., 1] << 8) | px[..., 2], return_inverse=True)
+        rgb = np.stack([uniq >> 16, (uniq >> 8) & 255, uniq & 255], axis=1)
+        near = np.concatenate([((c[:, None] - pal[None]) ** 2).sum(-1).argmin(1)
+                               for c in np.array_split(rgb, max(1, len(rgb) // 4096))])
+        out = Image.fromarray(near[inv].reshape(px.shape[:2]).astype(np.uint8))      # 灰階圖，下一行掛上色盤
+        out.putpalette(pal.astype(np.uint8).tobytes())
+        out.save(path, optimize=True)
+    except Exception as e:
+        print(f"[STEER] 壓縮 {os.path.basename(path)} 失敗，保留原檔: {e}")
+
+
+def _upper_air_base():
+    fig = plt.figure(figsize=(11.6, 7.6), facecolor='white')
     if HAS_CARTOPY:
         ax = plt.axes(projection=ccrs.PlateCarree(central_longitude=180))
         _setup_basemap(ax, STEER_EXTENT)
-        kw = dict(transform=ccrs.PlateCarree())
-    else:
-        ax = fig.add_subplot(111)
-        _setup_plain_axes(ax, STEER_EXTENT)
-        kw = {}
-    levels = [10, 20, 30, 40, 50, 60, 80]
-    cf = ax.contourf(lon, lat, spd, levels=levels, cmap='PuBu', alpha=0.55, extend='max', zorder=1, **kw)
-    ax.streamplot(lon, lat, f['u'], f['v'], density=1.6, color='#3A4A5C', linewidth=0.55,
-                  arrowsize=0.7, zorder=1.5, **kw)
-    gh = f['gh']
-    lo, hi = np.floor(np.nanmin(gh) / 30) * 30, np.ceil(np.nanmax(gh) / 30) * 30
-    lv = [x for x in np.arange(lo, hi + 1, 30) if abs(x - STEER_5880) > 1]
-    ax.contour(lon, lat, gh, levels=lv, colors='#6B7785', linewidths=0.5, alpha=0.8, zorder=1.6, **kw)
-    c58 = ax.contour(lon, lat, gh, levels=[STEER_5880], colors='#D9463A', linewidths=2.4, zorder=2.6, **kw)
-    ax.clabel(c58, fmt={STEER_5880: '5880'}, fontsize=8, inline=True)
-    valid = pd.Timestamp(cycle) + pd.Timedelta(hours=step)
+        ax.coastlines(resolution='50m', linewidth=0.9, color='black', zorder=2.55)
+        ax.add_feature(cfeature.BORDERS.with_scale('50m'), linewidth=0.5, edgecolor='black', zorder=2.55)
+        return fig, ax, dict(transform=ccrs.PlateCarree())
+    ax = fig.add_subplot(111)
+    _setup_plain_axes(ax, STEER_EXTENT)
+    return fig, ax, {}
+
+
+def _barbs(ax, lon, lat, u, v, kw, hide=None) -> None:
+    """每 3 度一根風標（kt）。"""
+    st = max(1, int(round(3.0 / abs(lat[1] - lat[0]))))
+    u, v = u[::st, ::st] * 1.94384, v[::st, ::st] * 1.94384
+    if hide is not None:
+        u, v = np.ma.masked_where(hide[::st, ::st], u), np.ma.masked_where(hide[::st, ::st], v)
+    ax.barbs(lon[::st], lat[::st], u, v, length=4.8, linewidth=0.55, color='#1B1B1B', alpha=0.85, zorder=2.5,
+             sizes=dict(emptybarb=0.0), clip_on=True, **kw)
+
+
+def _draw_centers(ax, centers: list, kw) -> None:
+    for la, lo, p, kind in centers:
+        col = '#0A2FD0' if kind == 'H' else '#D21430'
+        fx = [mpe.withStroke(linewidth=2.6, foreground='white')]
+        ax.text(lo, la, kind, fontsize=17, fontweight='bold', family='serif', color=col, ha='center', va='center',
+                zorder=5.5, path_effects=fx, clip_on=True, **kw)
+        ax.text(lo, la + 1.25, f'{p:.0f}', fontsize=8.5, fontweight='bold', color=col, ha='center', va='bottom',
+                zorder=5.5, path_effects=fx, clip_on=True, **kw)
+
+
+def _draw_steer_tracks(ax, tracks: dict, step: int, cycle, kw) -> None:
     for tid, ddf in tracks.items():
         lead = (pd.to_datetime(ddf['valid_time']) - pd.Timestamp(cycle)).dt.total_seconds().to_numpy() / 3600.0
         lons = np.unwrap(np.radians(ddf['lon'].to_numpy())) * 180 / np.pi
-        ax.plot(lons, ddf['lat'], color='white', lw=3.6, alpha=0.8, zorder=3, **kw)
-        ax.plot(lons, ddf['lat'], color=MEAN_COLOR, lw=1.8, zorder=3.1, **kw)
+        ax.plot(lons, ddf['lat'], color='white', lw=3.8, alpha=0.9, zorder=5, **kw)
+        ax.plot(lons, ddf['lat'], color=MEAN_COLOR, lw=1.9, zorder=5.1, **kw)
         if lead.min() <= step <= lead.max():
             la, lo_ = float(np.interp(step, lead, ddf['lat'])), float(np.interp(step, lead, lons))
             w = float(np.interp(step, lead, ddf['wind'])) if 'wind' in ddf.columns and ddf['wind'].notna().any() else None
@@ -3191,33 +3287,101 @@ def plot_steering_map(f: dict, step: int, cycle, tracks: dict, save_path: str) -
             ax.text(lo_ + 1.0, la + 0.6, f"{tid}" + (f"  {w:.0f} kt" if w is not None else ""),
                     fontsize=8.5, fontweight='bold', color=TEXT_DARK, zorder=6,
                     path_effects=[mpe.withStroke(linewidth=2.6, foreground='white')], **kw)
-    cb = fig.colorbar(cf, ax=ax, orientation='horizontal', pad=0.06, fraction=0.04, aspect=45, shrink=0.8)
-    cb.set_label('500 hPa wind speed (kt)', color=TEXT_MUTED, fontsize=9)
+
+
+def _finish_upper_air(fig, ax, kw, cf, colors: list, ticks, unit: str, title: str, handles: list, labels: list,
+                      tracks: dict, step: int, cycle, save_path: str) -> str:
+    """色標、圖例、標題與存檔（兩張高空圖共用）。"""
+    cb = fig.colorbar(cf, ax=ax, orientation='vertical', pad=0.015, fraction=0.03, aspect=32, ticks=ticks,
+                      extendfrac=0.03)
+    cb.ax.set_title(unit, fontsize=9, color=TEXT_DARK, pad=8)
     cb.ax.tick_params(labelsize=8, colors=TEXT_DARK)
     cb.outline.set_edgecolor(BOX_EDGE)
-    handles = [mlines.Line2D([], [], color='#D9463A', lw=2.4),
-               mlines.Line2D([], [], color='#6B7785', lw=0.8),
-               mlines.Line2D([], [], color='#3A4A5C', lw=0.8, marker='>', ms=4)]
-    labels = ['5880 gpm (edge of the subtropical high)', 'Height every 30 gpm', 'Streamlines = 500 hPa wind']
+    _draw_steer_tracks(ax, tracks, step, cycle, kw)
     if tracks:
-        handles.append(mlines.Line2D([], [], color=MEAN_COLOR, lw=1.8, marker='o', ms=7,
-                                     markerfacecolor='#E0AC2B', markeredgecolor='white'))
-        labels.append('AIFS-single track · dot = position at this time')
-    leg = ax.legend(handles, labels, loc='lower left', fontsize=8, borderpad=0.7, labelspacing=0.4, **LEGEND_KW)
+        handles = handles + [mlines.Line2D([], [], color=MEAN_COLOR, lw=1.8, marker='o', ms=7,
+                                           markerfacecolor='#E0AC2B', markeredgecolor='white')]
+        labels = labels + ['AIFS-single 路徑，圓點＝這個時刻的位置 Track, dot = position now']
+    # 圖例放地圖外面的下方：圖面是滿版填色，放裡面會蓋掉低緯度海面
+    leg = ax.legend(handles, labels, loc='upper left', bbox_to_anchor=(0, -0.045), ncol=2, fontsize=8.2, borderpad=0.6,
+                    labelspacing=0.45, columnspacing=1.8, **LEGEND_KW)
     _style_legend(leg)
-    ax.set_title("AIFS-single  ·  500 hPa Height & Steering Flow", loc='left',
-                 fontsize=15, fontweight='bold', color=TEXT_DARK, pad=24)
-    ax.text(0, 1.012, f"Init {pd.Timestamp(cycle):%Y-%m-%d %HZ}  ·  +{step} h  ·  Valid {valid:%m/%d %HZ}  ·  "
-            "Data: ECMWF Open Data (CC BY 4.0)", transform=ax.transAxes,
+    valid = pd.Timestamp(cycle) + pd.Timedelta(hours=step)
+    ax.set_title(f"AIFS-single  ·  {title}", loc='left', fontsize=14.5, fontweight='bold', color=TEXT_DARK, pad=24)
+    ax.text(0, 1.012, f"起報 Init {pd.Timestamp(cycle):%Y-%m-%d %HZ}  ·  +{step} h  ·  有效時間 Valid {valid:%m/%d %HZ}  ·  "
+            "ECMWF Open Data (CC BY 4.0)", transform=ax.transAxes,
             ha='left', va='bottom', fontsize=9.5, color=TEXT_MUTED)
     _watermark(ax, side='right')
     plt.savefig(save_path, dpi=140, bbox_inches='tight', facecolor='white', pad_inches=0.12)
     plt.close(fig)
+    _shrink_png(save_path, colors + UPPER_AIR_INK)
     return save_path
 
 
-def make_steering_maps(storms: list) -> list:
-    """畫（或沿用）各時距的駛流場圖，回傳 [(標籤, 路徑), ...]；失敗回空清單。"""
+UPPER_AIR_INK = ['#FFFFFF', '#000000', '#1B1B1B', '#0A2FD0', '#D21430', '#C2344A', TEXT_DARK, TEXT_MUTED, BOX_EDGE, *COLOR_MAP.values()]
+BARB_HANDLE = dict(color='#1B1B1B', lw=0, marker=r'$\Gamma$', ms=8)
+BARB_LABEL = '風標：短 5、長 10、三角 50 kt Wind barbs'
+
+
+def plot_steering_map(f: dict, step: int, cycle, tracks: dict, save_path: str) -> str:
+    """500 hPa 高度填色＋風標＋海平面氣壓線。"""
+    from scipy import ndimage  # type: ignore
+    lon, lat = f['lon'], f['lat']
+    fig, ax, kw = _upper_air_base()
+    cmap, norm = _band_cmap(HGT_COLORS, HGT_LEVELS)
+    gh = ndimage.gaussian_filter(f['gh'], 1.5)
+    cf = ax.contourf(lon, lat, gh / 10.0, levels=HGT_LEVELS, cmap=cmap, norm=norm, extend='both', zorder=1, **kw)
+    c58 = ax.contour(lon, lat, gh, levels=[STEER_5880], colors='white', linewidths=2.6, zorder=2.6, **kw)
+    ax.clabel(c58, fmt={STEER_5880: '5880'}, fontsize=9, inline=True)
+    _barbs(ax, lon, lat, f['u'], f['v'], kw)
+    handles = [mlines.Line2D([], [], color='white', lw=2.6, path_effects=[mpe.withStroke(linewidth=4, foreground='#8A97A6')]),
+               mlines.Line2D([], [], **BARB_HANDLE)]
+    labels = ['5880 線（太平洋高壓邊緣）5880 gpm, edge of the subtropical high', BARB_LABEL]
+    title = '500 hPa 高度與駛流場 Height & Steering Flow'
+    if 'msl' in f:
+        msl = f['msl'] / 100.0
+        hide = f['sp'] < 85000.0 if 'sp' in f else None
+        sm = ndimage.gaussian_filter(msl, 3.0)
+        cs = ax.contour(lon, lat, np.ma.masked_where(hide, sm) if hide is not None else sm, levels=np.arange(940, 1081, 4),
+                        colors='black', linewidths=0.9, zorder=2.7, **kw)
+        ax.clabel(cs, fmt='%d', fontsize=7, inline=True, inline_spacing=2)
+        _draw_centers(ax, _pressure_centers(msl, lat, lon, hide), kw)
+        handles.append(mlines.Line2D([], [], color='black', lw=0.9))
+        labels.append('海平面氣壓，每 4 hPa  Sea-level pressure (MSLP)')
+        title = '500 hPa 高度、駛流場與海平面氣壓 Height, Steering Flow & MSLP'
+    return _finish_upper_air(fig, ax, kw, cf, HGT_COLORS, HGT_LEVELS[::2], 'dam', title, handles, labels, tracks, step, cycle, save_path)
+
+
+def plot_t850_map(f: dict, step: int, cycle, tracks: dict, save_path: str) -> str:
+    """850 hPa 氣溫填色＋等溫線＋風標＋地面高低壓中心。地面氣壓低於 850 hPa 的高原留白。"""
+    from scipy import ndimage  # type: ignore
+    lon, lat = f['lon'], f['lat']
+    hide = f['sp'] < 85000.0 if 'sp' in f else None
+    t = ndimage.gaussian_filter(f['t850'] - 273.15, 1.2)
+    if hide is not None:
+        t = np.ma.masked_where(hide, t)
+    fig, ax, kw = _upper_air_base()
+    colors = ['#' + c for c in T850_COLORS]
+    cmap, norm = _band_cmap([colors[0], *colors, colors[-1]], T850_LEVELS)
+    cf = ax.contourf(lon, lat, t, levels=T850_LEVELS, cmap=cmap, norm=norm, extend='both', zorder=1, **kw)
+    ax.contour(lon, lat, t, levels=[x for x in range(-40, 41, 2) if x], colors='white', linewidths=0.6, alpha=0.75,
+               linestyles='solid', zorder=2, **kw)
+    ax.contour(lon, lat, t, levels=[0], colors='#C2344A', linewidths=1.3, zorder=2.1, **kw)
+    _barbs(ax, lon, lat, f['u850'], f['v850'], kw, hide)
+    if 'msl' in f:
+        _draw_centers(ax, _pressure_centers(f['msl'] / 100.0, lat, lon, hide), kw)
+    handles = [mlines.Line2D([], [], color='white', lw=1.2, path_effects=[mpe.withStroke(linewidth=2.6, foreground='#8A97A6')]),
+               mlines.Line2D([], [], color='#C2344A', lw=1.3), mlines.Line2D([], [], **BARB_HANDLE)]
+    labels = ['等溫線，每 2°C  Isotherms', '0°C', BARB_LABEL]
+    if 'msl' in f:
+        handles.append(mlines.Line2D([], [], color='#D21430', lw=0, marker='$L$', ms=8))
+        labels.append('H／L＝地面高低壓中心 Sea-level pressure centers (hPa)')
+    return _finish_upper_air(fig, ax, kw, cf, colors, range(-40, 41, 5), '°C', '850 hPa 氣溫與風場 Temperature & Wind',
+                             handles, labels, tracks, step, cycle, save_path)
+
+
+def make_steering_maps(storms: list) -> dict:
+    """畫（或沿用）各時距的高空圖 → {'steer': [(標籤, 路徑), ...], 't850': [...]}；失敗的那組是空清單。"""
     import json
     import ecmwf_steering as es
     cycle, tracks = _steer_tracks(storms)
@@ -3227,14 +3391,16 @@ def make_steering_maps(storms: list) -> list:
             mark = json.load(fh)
     except (OSError, ValueError):
         mark = {}
-    have = [(f"+{st} h", os.path.join(OUTPUT_DIR, f"{STEER_PREFIX}{st:03d}h.png")) for st in mark.get('steps', [])]
-    # 沒有 HRES 時（cycle 是 None）每輪都會想抓最新一期；已經畫過同一期就不重抓
-    if have and all(os.path.exists(p) for _, p in have) and (
-            mark.get('model') == STEER_MODEL and
-            (cycle is not None and mark.get('cycle') == want['cycle'] and mark.get('tracks') == want['tracks'])
-            or (cycle is None and not mark.get('tracks') and mark.get('fetched') and
-                (datetime.now(timezone.utc) - datetime.fromisoformat(mark['fetched'])).total_seconds() < 3 * 3600)):
-        print(f"[STEER] 沿用 {mark.get('cycle')} 的駛流場圖")
+    path_of = lambda prefix, st: os.path.join(OUTPUT_DIR, f"{prefix}{st:03d}h.png")
+    have = {'steer': [(f"+{st} h", path_of(STEER_PREFIX, st)) for st in mark.get('steps', [])],
+            't850': [(f"+{st} h", path_of(T850_PREFIX, st)) for st in mark.get('steps850', [])]}
+    # 沒有 AIFS 路徑時（cycle 是 None）每輪都會想抓最新一期；3 小時內畫過就不重抓
+    same = (cycle is not None and mark.get('cycle') == want['cycle'] and mark.get('tracks') == want['tracks'])
+    recent = (cycle is None and not mark.get('tracks') and mark.get('fetched') and
+              (datetime.now(timezone.utc) - datetime.fromisoformat(mark['fetched'])).total_seconds() < 3 * 3600)
+    if (have['steer'] and all(os.path.exists(p) for v in have.values() for _, p in v)
+            and mark.get('model') == STEER_MODEL and mark.get('style') == STEER_STYLE and (same or recent)):
+        print(f"[STEER] 沿用 {mark.get('cycle')} 的高空圖")
         return have
     try:
         got = es.fetch(cycle, STEER_RAW)
@@ -3248,20 +3414,24 @@ def make_steering_maps(storms: list) -> list:
     finally:
         if os.path.exists(STEER_RAW):
             os.remove(STEER_RAW)
-    out, steps = [], []
+    out, steps = {'steer': [], 't850': []}, {'steer': [], 't850': []}
     for st in sorted(fields):
-        path = os.path.join(OUTPUT_DIR, f"{STEER_PREFIX}{st:03d}h.png")
-        plot_steering_map(fields[st], st, got, tracks, path)
-        out.append((f"+{st} h", path))
-        steps.append(st)
-    for name in os.listdir(OUTPUT_DIR):          # 這期沒有的時距（06/18Z 只到 90 h）把舊圖清掉
-        m = re.match(rf"^{STEER_PREFIX}(\d{{3}})h\.png$", name)
-        if m and int(m.group(1)) not in steps:
+        for key, prefix, plot, need in (('steer', STEER_PREFIX, plot_steering_map, ()),
+                                        ('t850', T850_PREFIX, plot_t850_map, ('t850', 'u850', 'v850'))):
+            if any(k not in fields[st] for k in need):
+                continue
+            out[key].append((f"+{st} h", plot(fields[st], st, got, tracks, path_of(prefix, st))))
+            steps[key].append(st)
+    for name in os.listdir(OUTPUT_DIR):          # 這期沒有的時距把舊圖清掉
+        m = re.match(rf"^({STEER_PREFIX}|{T850_PREFIX})(\d{{3}})h\.png$", name)
+        if m and int(m.group(2)) not in steps['steer' if m.group(1) == STEER_PREFIX else 't850']:
             os.remove(os.path.join(OUTPUT_DIR, name))
     with open(STEER_MARK, 'w', encoding='utf-8') as fh:
-        json.dump({'cycle': got.strftime('%Y%m%d%H'), 'tracks': sorted(tracks), 'steps': steps, 'model': STEER_MODEL,
+        json.dump({'cycle': got.strftime('%Y%m%d%H'), 'tracks': sorted(tracks), 'steps': steps['steer'],
+                   'steps850': steps['t850'], 'model': STEER_MODEL, 'style': STEER_STYLE,
                    'fetched': datetime.now(timezone.utc).isoformat(timespec='seconds')}, fh)
-    print(f"[STEER] 已畫 {got:%m/%d %HZ} 駛流場 {len(out)} 張（疊 {', '.join(sorted(tracks)) or '無'} 路徑）")
+    print(f"[STEER] 已畫 {got:%m/%d %HZ} 500 hPa {len(out['steer'])} 張、850 hPa {len(out['t850'])} 張"
+          f"（疊 {', '.join(sorted(tracks)) or '無'} 路徑）")
     return out
 
 
@@ -3272,8 +3442,8 @@ def make_steering_maps(storms: list) -> list:
 SHEAR_MARK = os.path.join(OUTPUT_DIR, "WP_Shear.json")
 SHEAR_RAW = os.path.join("__pycache__", "aifs_shear.grib2")
 SHEAR_SUFFIX = "_Shear.png"
-SHEAR_STYLE_VERSION = 3            # 改了圖的樣式就加 1：同一期會用存著的數值重畫，不用重新下載
-SHEAR_BANDS = [(0, 10, '#E3F4E8', 'Low'), (10, 20, '#FCF3D6', 'Moderate'), (20, 999, '#FBE1DE', 'High')]
+SHEAR_STYLE_VERSION = 4            # 改了圖的樣式就加 1：同一期會用存著的數值重畫，不用重新下載
+SHEAR_BANDS = [(0, 10, '#E3F4E8', '弱 Low'), (10, 20, '#FCF3D6', '中等 Moderate'), (20, 999, '#FBE1DE', '強 High')]
 
 
 def _shear_tracks(storms: list) -> tuple:
@@ -3320,7 +3490,7 @@ def plot_shear_chart(tid: str, name: str, cycle, series: list, save_path: str) -
     top = max(30.0, np.ceil((max(shear) + 6) / 5) * 5)
     for lo, hi, col, lbl in SHEAR_BANDS:
         ax.axhspan(lo, min(hi, top), color=col, zorder=0, lw=0)
-        ax.text(1.005, (lo + min(hi, top)) / 2 / top, lbl, transform=ax.transAxes, fontsize=8,
+        ax.text(1.005, (lo + min(hi, top)) / 2, lbl, transform=ax.get_yaxis_transform(), fontsize=8,
                 color=TEXT_MUTED, va='center', ha='left', rotation=90)
     for y in (10, 20):
         ax.axhline(y, color='#9AA7B5', lw=0.8, ls=(0, (4, 3)), zorder=1)
@@ -3337,7 +3507,7 @@ def plot_shear_chart(tid: str, name: str, cycle, series: list, save_path: str) -
     ax.set_xlim(-3, max(lead) + 3)
     ax.set_ylim(-strip, top)
     ax.set_yticks([t for t in ax.get_yticks() if 0 <= t <= top])
-    ax.set_ylabel('200–850 hPa shear (kt)', color=TEXT_DARK, fontsize=10)
+    ax.set_ylabel('200–850 hPa 風切 Shear (kt)', color=TEXT_DARK, fontsize=10)
     ticks = [h for h in lead if h % 24 == 0]
     ax.set_xticks(ticks)
     ax.set_xticklabels([f"+{h} h\n{pd.Timestamp(cycle) + pd.Timedelta(hours=h):%m/%d %HZ}" for h in ticks],
@@ -3348,13 +3518,13 @@ def plot_shear_chart(tid: str, name: str, cycle, series: list, save_path: str) -
     # 不疊 AIFS 強度：0.25° 的 AI 模式解析不出颱風核心，強度常比實際弱很多，放在一起會誤導
     handles = [mlines.Line2D([], [], color=MEAN_COLOR, lw=2.4, marker='o', ms=6, markeredgecolor='white'),
                mlines.Line2D([], [], color='#5B6B7C', lw=0, marker=r'$\rightarrow$', ms=11)]
-    labels = ['Vertical wind shear', 'Shear direction (low → high level)']
+    labels = ['垂直風切 Vertical wind shear', '風切方向（低層 → 高層）Shear direction']
     leg = ax.legend(handles, labels, loc='upper left', fontsize=8, ncol=2, borderpad=0.6, **LEGEND_KW)
     _style_legend(leg)
-    ax.set_title(f"AIFS-single  ·  {tid} ({name})  Vertical Wind Shear along the AIFS Track", loc='left',
+    ax.set_title(f"AIFS-single  ·  {tid} ({name})  垂直風切 Vertical Wind Shear", loc='left',
                  fontsize=13.5, fontweight='bold', color=TEXT_DARK, pad=22)
-    ax.text(0, 1.015, f"Init {pd.Timestamp(cycle):%Y-%m-%d %HZ}  ·  200–850 hPa, mean over 200–800 km from the "
-            "center  ·  Data: ECMWF Open Data (CC BY 4.0)", transform=ax.transAxes,
+    ax.text(0, 1.015, f"起報 Init {pd.Timestamp(cycle):%Y-%m-%d %HZ}  ·  沿 AIFS 路徑、中心外 200–800 km 平均 along the track, 200–800 km mean  ·  "
+            "ECMWF Open Data (CC BY 4.0)", transform=ax.transAxes,
             ha='left', va='bottom', fontsize=8.5, color=TEXT_MUTED)
     _watermark(ax, side='right', top=True)   # 右下是箭頭列，署名改放右上
     plt.savefig(save_path, dpi=140, bbox_inches='tight', facecolor='white', pad_inches=0.12)
@@ -3475,7 +3645,7 @@ def _archive_trends(storms: list) -> dict:
 # 模式多出幾 %」，再對 24–120 h 取平均，長時距誤差大不會一個人說了算。
 # 官方預報（各自用自己的定位校驗）另列一區，不跟模式一起排名，只在彼此之間比。
 SHOWDOWN_LEADS = [24, 48, 72, 96, 120]
-SHOWDOWN_STYLE = 2                    # 改了圖的樣式就加 1，已結束的颱風會重畫
+SHOWDOWN_STYLE = 3                    # 改了圖的樣式就加 1，已結束的颱風會重畫
 SHOWDOWN_OFFICIAL = ('JTWC', 'JMA', 'CWA')
 SHOWDOWN_MIN_N = 3
 _SD_MEDAL = {1: '#E0B33A', 2: '#AEB8C2', 3: '#C58A5A'}
@@ -3548,7 +3718,7 @@ def plot_error_showdown(tid: str, data: dict, save_path: str) -> str | None:
     # 版面：寬 12 單位（英吋）
     RH = 0.56                          # 每列高度：格子裡有兩行字（數值＋小字）時上下才留得出空
     n_rows = len(rows) + (len(off_rows) + 1 if off_rows else 0)
-    H = 2.35 + RH * (n_rows + 1) + 0.45
+    H = 2.35 + RH * (n_rows + 1) + 0.65
     fig = plt.figure(figsize=(12, H), facecolor='white')
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, 12); ax.set_ylim(H, 0); ax.axis('off')
@@ -3564,26 +3734,27 @@ def plot_error_showdown(tid: str, data: dict, save_path: str) -> str | None:
     dates = (f"{pd.Timestamp(first):%Y-%m-%d} – {pd.Timestamp(last):%m-%d}" if first and last else '')
     n24 = (_sd_get(hom, rows[0]['m'], 24) or [None, None])[1]
     ax.text(0.45, 0.62, f"{name}  ({tid})", fontsize=22, fontweight='bold', color=TEXT_DARK, va='baseline')
-    ax.text(11.55, 0.62, 'Report Card', fontsize=22, fontweight='bold', color='#B8860B', va='baseline', ha='right')
-    sub = '  ·  '.join(x for x in (dates, f"peak {data['peak']} kt" if data.get('peak') else '',
-                                   'mean track error vs JTWC warning positions',
-                                   f"homogeneous sample: every model on the same {n24} forecasts at 24 h" if n24 else '') if x)
+    ax.text(11.55, 0.62, '成績單 Report Card', fontsize=22, fontweight='bold', color='#B8860B', va='baseline', ha='right')
+    sub = '  ·  '.join(x for x in (dates, f"巔峰 peak {data['peak']} kt" if data.get('peak') else '',
+                                   '平均路徑誤差，對照 JTWC 定位 mean track error vs JTWC positions',
+                                   f"同質樣本 same {n24} forecasts for every model at 24 h" if n24 else '') if x)
     ax.text(0.45, 1.02, sub, fontsize=9.5, color=TEXT_MUTED, va='baseline')
 
     # 表頭
     y = 1.62
     hdr = dict(fontsize=9.5, color=TEXT_MUTED, fontweight='bold', va='center')
-    ax.text(X_RANK, y, 'Rank', ha='center', **hdr)
-    ax.text(X_NAME, y, 'Model', ha='left', **hdr)
+    ax.text(X_RANK, y - 0.06, '名次', ha='center', **hdr)
+    ax.text(X_RANK, y + 0.16, 'Rank', ha='center', fontsize=7.5, color=TEXT_MUTED, va='center')
+    ax.text(X_NAME, y, '模式 Model', ha='left', **hdr)
     for i, ld in enumerate(SHOWDOWN_LEADS):
         n = (_sd_get(hom, rows[0]['m'], ld) or [None, None])[1]
         ax.text(X_C0 + CW * (i + 0.5), y - 0.06, f"{ld} h", ha='center', **hdr)
         if n:
             ax.text(X_C0 + CW * (i + 0.5), y + 0.16, f"n={n}", ha='center', fontsize=7.5, color=TEXT_MUTED, va='center')
-    ax.text(X_OV + OV_W / 2, y - 0.06, 'Overall', ha='center', **hdr)
-    ax.text(X_OV + OV_W / 2, y + 0.16, 'behind the best', ha='center', fontsize=7.5, color=TEXT_MUTED, va='center')
-    ax.text(X_INT + INT_W / 2, y - 0.06, 'Intensity |e|', ha='center', **hdr)
-    ax.text(X_INT + INT_W / 2, y + 0.16, 'kt (bias)', ha='center', fontsize=7.5, color=TEXT_MUTED, va='center')
+    ax.text(X_OV + OV_W / 2, y - 0.06, '總成績 Overall', ha='center', **hdr)
+    ax.text(X_OV + OV_W / 2, y + 0.16, '落後第一名 behind the best', ha='center', fontsize=7.5, color=TEXT_MUTED, va='center')
+    ax.text(X_INT + INT_W / 2, y - 0.06, '強度 |e|', ha='center', **hdr)
+    ax.text(X_INT + INT_W / 2, y + 0.16, 'Wind, kt (bias)', ha='center', fontsize=7.5, color=TEXT_MUTED, va='center')
     ax.plot([0.45, 11.55], [y + 0.34, y + 0.34], color=BOX_EDGE, lw=1.0)
 
     def cell(x, yc, w, color, txt, fg, sub=None):
@@ -3624,7 +3795,7 @@ def plot_error_showdown(tid: str, data: dict, save_path: str) -> str | None:
             ax.text(X_NAME, y - (0.06 if r['m'] in det else 0), r['m'], ha='left', va='center', fontsize=11.5,
                     fontweight='bold', color=TEXT_DARK)
             if r['m'] in det:
-                ax.text(X_NAME, y + 0.15, 'single run', ha='left', va='center', fontsize=7, color=TEXT_MUTED)
+                ax.text(X_NAME, y + 0.15, '單一預報 single run', ha='left', va='center', fontsize=7, color=TEXT_MUTED)
             for i, ld in enumerate(SHOWDOWN_LEADS):
                 v = _sd_get(track, r['m'], ld)
                 if not v:
@@ -3643,7 +3814,7 @@ def plot_error_showdown(tid: str, data: dict, save_path: str) -> str | None:
                 ax.add_patch(FancyBboxPatch((X_OV + 0.05, y - 0.12), max(0.08, (OV_W - 0.75) * frac), 0.24,
                                             boxstyle='round,pad=0,rounding_size=0.06', fc=c, ec='none'))
                 pct = r['score'] * 100       # 10% 以下多一位小數，名次相鄰的才分得出先後
-                ax.text(X_OV + OV_W - 0.05, y, 'best' if pct < 0.05 else (f"+{pct:.1f}%" if pct < 10 else f"+{pct:.0f}%"),
+                ax.text(X_OV + OV_W - 0.05, y, '第一 best' if pct < 0.05 else (f"+{pct:.1f}%" if pct < 10 else f"+{pct:.0f}%"),
                         ha='right', va='center', fontsize=10.5, fontweight='bold', color=TEXT_DARK)
             if r['int'] is not None:
                 if ranked:
@@ -3658,14 +3829,17 @@ def plot_error_showdown(tid: str, data: dict, save_path: str) -> str | None:
 
     if off_rows:
         y += 0.12
-        ax.text(X_NAME, y, 'Official forecasts', ha='left', va='center', fontsize=10, fontweight='bold', color=TEXT_DARK)
-        note = ('ranked among themselves · each checked against its own positions · same forecasts for all'
-                if off_ranked else 'each checked against its own positions · all forecasts · not ranked')
-        ax.text(X_NAME + 1.55, y, note, ha='left', va='center', fontsize=8, color=TEXT_MUTED)
+        ax.text(X_NAME, y, '官方預報 Official', ha='left', va='center', fontsize=10, fontweight='bold', color=TEXT_DARK)
+        note = ('彼此排名，各以自己的定位校驗 ranked among themselves, each vs its own positions, same forecasts'
+                if off_ranked else '各以自己的定位校驗，不排名 each vs its own positions, all forecasts, not ranked')
+        ax.text(X_NAME + 1.75, y, note, ha='left', va='center', fontsize=8, color=TEXT_MUTED)
         ax.plot([0.45, 11.55], [y + RH / 2 - 0.02, y + RH / 2 - 0.02], color=BOX_EDGE, lw=0.8)
         y += RH
         y = draw_group(off_rows, off_track, y, ranked=off_ranked, show_n=True)
 
+    ax.text(0.45, H - 0.64, "路徑誤差單位 km，越低越好  ·  總成績＝24–120 h 平均落後第一名多少  ·  "
+            "強度 |e|＝24–120 h 風速平均絕對誤差（括號是偏差：+ 偏強、− 偏弱）",
+            fontsize=7.8, color=TEXT_MUTED, va='center')
     ax.text(0.45, H - 0.42, "Track error in km, lower is better  ·  Overall = how far behind the best each one was, "
             "averaged over 24–120 h  ·  Intensity |e| = mean absolute wind error 24–120 h (bias: + too strong, − too weak)",
             fontsize=7.8, color=TEXT_MUTED, va='center')
@@ -3978,8 +4152,8 @@ def plot_forecast_map(df: pd.DataFrame, mean_df: pd.DataFrame, init_time: pd.Tim
     n_members = int(df['sample'].nunique()) if 'sample' in df.columns else 0
     init_str = pd.to_datetime(init_time).strftime('%Y-%m-%d %H:%M UTC')
     _set_map_titles(ax,
-                    f"{model_name}  ·  {track_id}  Ensemble Track Forecast" + (f"  ·  0–{max_h} h" if max_h else ""),
-                    f"Init {init_str}" + (f"  ·  {n_members} members" if n_members else ""),
+                    f"{model_name}  ·  {track_id}  系集路徑預報 Ensemble Track Forecast" + (f"  ·  0–{max_h} h" if max_h else ""),
+                    f"起報 Init {init_str}" + (f"  ·  {n_members} 個成員 members" if n_members else ""),
                     main_size=15, right_size=9)
     _watermark(ax, side='right')
     plt.tight_layout(pad=0.6)
@@ -4093,9 +4267,9 @@ def plot_wind_radii_map(df: pd.DataFrame, mean_df: pd.DataFrame, init_time, trac
             else:
                 ax.plot(x, y, color=edge, lw=0.9, alpha=0.85, zorder=2.0 + j * 0.01, **kw)
         handles.append(mlines.Line2D([], [], color=edge, lw=1.4))
-        labels.append(f'{kt}-kt wind radii, every {WIND_RADII_STEP_H} h')
+        labels.append(f'{kt} kt 暴風圈，每 {WIND_RADII_STEP_H} h  {kt}-kt wind radii')
     handles.append(mlines.Line2D([], [], color='#5A4636', lw=2.4))
-    labels.append('Wind radii now (bold)')
+    labels.append('現在的暴風圈（粗線）Wind radii now')
 
     # 系集平均路徑：12 h 一點、24 h 標時間與風速
     for seg_lon, seg_lat in _split_track_segments(lon_i, lat_i):
@@ -4115,14 +4289,14 @@ def plot_wind_radii_map(df: pd.DataFrame, mean_df: pd.DataFrame, init_time, trac
     _draw_init_marker(ax, mlon[0], float(m['lat'].iloc[0]), kw, scale=1.0)
     handles.insert(0, mlines.Line2D([], [], color=MEAN_COLOR, lw=2.4, marker='o', ms=5,
                                     markerfacecolor='white', markeredgecolor=MEAN_COLOR))
-    labels.insert(0, f"{mean_name or model_name} mean track")
+    labels.insert(0, f"{mean_name or model_name} 平均路徑 mean track")
     leg = ax.legend(handles, labels, loc='upper left', fontsize=8.5, borderpad=0.7, labelspacing=0.45, **LEGEND_KW)
     _style_legend(leg)
 
     init_str = init_time.strftime('%Y-%m-%d %H:%M UTC')
     kts = '/'.join(str(kt) for kt in rings)
-    _set_map_titles(ax, f"{model_name}  ·  {track_id}  Wind Radii Forecast",
-                    f"Init {init_str}  ·  median {kts}-kt radii of {n_members} members on the mean track, every {WIND_RADII_STEP_H} h  ·  0–{max_h} h",
+    _set_map_titles(ax, f"{model_name}  ·  {track_id}  暴風圈預報 Wind Radii Forecast",
+                    f"起報 Init {init_str}  ·  {n_members} 個成員的 {kts} kt 半徑中位數，畫在平均路徑上 median radii on the mean track  ·  0–{max_h} h",
                     main_size=15, right_size=9)
     _watermark(ax, side='right')
     plt.tight_layout(pad=0.6)
@@ -4261,15 +4435,15 @@ def plot_model_comparison_map(track_id: str, entries: dict, save_path: str,
                                      lw=2.4, solid_capstyle='butt'))
         labels.append(drawn[key])
 
-    leg = ax.legend(handles=handles, labels=labels, loc='upper left', title='Mean Tracks & Deterministic Runs',
+    leg = ax.legend(handles=handles, labels=labels, loc='upper left', title='平均路徑與決定報 Means & deterministic runs',
                     fontsize=6.3, title_fontsize=7.2, borderpad=0.5, labelspacing=0.3,
                     handlelength=1.4, handletextpad=0.5, **LEGEND_KW)
     _style_legend(leg)
     ax.add_artist(leg)
 
     _set_map_titles(ax,
-                    f"Multi-Model Comparison  ·  {track_id}",
-                    "Mean tracks + deterministic runs  ·  hollow dots = 24 h steps",
+                    f"多模式比較 Multi-Model Comparison  ·  {track_id}",
+                    "平均路徑＋決定報 mean tracks + deterministic runs  ·  空心點＝每 24 小時 hollow dots = 24-h steps",
                     main_size=15, right_size=9)
     _watermark(ax, side='right')
     plt.tight_layout(pad=0.6)
@@ -4439,14 +4613,14 @@ def plot_genesis_potential_map(csv_path: str, save_path: str, model_name: str = 
         legend_handles.append(h)
 
     leg = ax.legend(handles=legend_handles, loc='upper left',
-                    title='min. sea level pressure', title_fontsize=8,
+                    title='中心最低氣壓 Min. pressure', title_fontsize=8,
                     fontsize=8, borderpad=0.7, labelspacing=0.34, handletextpad=0.6,
                     **LEGEND_KW)
     _style_legend(leg)
 
     if df_wp.empty:
         # 這一期沒有任何成員在西太平洋生成系統：地圖照畫，中間說明「沒有」
-        ax.text(0.5, 0.5, 'No tropical cyclones forecast to form\nin the Western Pacific in this run',
+        ax.text(0.5, 0.5, '這一期沒有預測西北太平洋有熱帶氣旋生成\nNo tropical cyclones forecast to form\nin the Western Pacific in this run',
                 transform=ax.transAxes, fontsize=13, ha='center', va='center',
                 color=TEXT_DARK, linespacing=1.5, zorder=5,
                 bbox=dict(boxstyle='round,pad=0.8', facecolor='white',
@@ -4454,15 +4628,15 @@ def plot_genesis_potential_map(csv_path: str, save_path: str, model_name: str = 
     else:
         # 右上角顯示全域最低 MSLP
         global_min_mslp = float(df_wp['minimum_sea_level_pressure_hpa'].min())
-        ax.text(0.99, 0.99, f'min. MSLP  {global_min_mslp:.1f} hPa',
+        ax.text(0.99, 0.99, f'最低氣壓 Min. pressure  {global_min_mslp:.1f} hPa',
                 transform=ax.transAxes, fontsize=8.5, ha='right', va='top',
                 color=MSLP_COLOR_BINS[1][1], fontweight='bold',
                 bbox=dict(boxstyle='round,pad=0.34', facecolor='white',
                           edgecolor=BOX_EDGE, alpha=0.94, linewidth=0.8))
 
     _set_map_titles(ax,
-                    f'{model_name}  ·  Western Pacific Tropical Cyclone Genesis Potential  ·  0–{int(range_hours)} h',
-                    f'Init {init_time_str}\n{_data_source(model_name)}',
+                    f'{model_name}  ·  西北太平洋熱帶氣旋生成潛勢 TC Genesis Potential  ·  0–{int(range_hours)} h',
+                    f'起報 Init {init_time_str}\n資料 Data: {_data_source(model_name)}',
                     main_size=13, right_size=8.5)
     _watermark(ax)
     plt.tight_layout(pad=0.6)
@@ -4792,14 +4966,14 @@ def plot_large_ensemble_clusters(csv_path: str, save_path: str, model_name: str 
                                    f"({c['members'] / n_total:.0%})")
                for c in clusters]
     handles.append(mlines.Line2D([], [], color=CLUSTER_NOISE_COLOR, lw=4,
-                                 label='Sparse / noise'))
+                                 label='零星路徑 Sparse / noise'))
     leg = ax.legend(handles=handles, loc='upper left', fontsize=9, borderpad=0.7,
                     labelspacing=0.4, handlelength=1.6, handletextpad=0.6, **LEGEND_KW)
     _style_legend(leg)
 
     ax.text(0.005, 0.008,
-            'Named storms grouped by track ID (tracks re-detected after a tracker loss are '
-            'rejoined); unnamed tracks clustered by genesis time & position (DBSCAN). '
+            '已編號的颱風依編號分組；未編號的依生成時間與位置聚類（DBSCAN）；數字＝維持 12 h 以上的成員數\n'
+            'Numbered storms grouped by track ID; others clustered by genesis time & position (DBSCAN). '
             'Counts = members lasting ≥12 h.',
             transform=ax.transAxes, ha='left', va='bottom', fontsize=7.5,
             color=TEXT_MUTED, zorder=10,
@@ -4807,9 +4981,9 @@ def plot_large_ensemble_clusters(csv_path: str, save_path: str, model_name: str 
 
     valid_dt = init_dt + pd.Timedelta(hours=max_h)
     _set_map_titles(ax,
-                    f'{model_name}  ·  {n_total}-Member TC Track Clusters  ·  0–{max_h} h',
-                    f'Init {init_dt:%Y-%m-%d-%HZ} → {valid_dt:%m/%d %HZ}  ·  Systems: {len(clusters)}\n'
-                    f'{_data_source(model_name)}',
+                    f'{model_name}  ·  {n_total} 成員路徑聚類 TC Track Clusters  ·  0–{max_h} h',
+                    f'起報 Init {init_dt:%Y-%m-%d-%HZ} → {valid_dt:%m/%d %HZ}  ·  系統數 Systems: {len(clusters)}\n'
+                    f'資料 Data: {_data_source(model_name)}',
                     main_size=13, right_size=8.5)
     _watermark(ax)
     plt.tight_layout(pad=0.6)
@@ -5582,7 +5756,7 @@ def _process_model(cfg: dict, get_jtwc_text, download_jtwc_img) -> tuple[str | N
                                      tid, det=True), tid,
                         os.path.join(OUTPUT_DIR, f"{prefix}{tid}_Det_Track_Trend.png"),
                         model_name=det_name, colors=TREND_DET_COLORS, latest_color=DET_COLOR,
-                        track_kind='Deterministic')
+                        track_kind='決定報 Deterministic')
                 except Exception as e:
                     print(f"[{display}-DET] 決定報趨勢圖失敗，略過: {e}")
 
@@ -5748,8 +5922,8 @@ def main():
                         p_ = plot_strike_probability(
                             window_tracks(le_tracks[tid], t0, t1), le_init, tid,
                             os.path.join(OUTPUT_DIR, fn), model_name=le_name, n_members=le_n,
-                            title=f"Strike Probability  {lbl}",
-                            subtitle=f"track within {STRIKE_RADIUS_DEG:g}° during {lbl}",
+                            title=f"侵襲機率 Strike Probability  {lbl}",
+                            subtitle=f"這段時間內路徑在 {STRIKE_RADIUS_DEG:g}° 內 track within {STRIKE_RADIUS_DEG:g}°",
                             extent_tracks=le_tracks[tid])
                         if p_:
                             extra.append((lbl, p_))
@@ -5762,8 +5936,8 @@ def main():
                             le_tracks[tid], le_init, tid,
                             os.path.join(OUTPUT_DIR, f"{le_file}_{tid}_Wind34_Probability.png"),
                             model_name=le_name, n_members=le_n,
-                            title='34-kt Wind Probability',
-                            subtitle='inside the 34-kt wind radii (4 quadrants) at any time',
+                            title='34 kt 暴風機率 34-kt Wind Probability',
+                            subtitle='任一時刻進入 34 kt 暴風圈 inside the 34-kt wind radii at any time',
                             field=lambda ext, u360, _r=radii: compute_wind34_probability(
                                 [(_normalize_lon_values(m[0], use_360=u360), *m[1:]) for m in _r],
                                 ext, le_n),
@@ -5843,14 +6017,14 @@ def main():
     for head in _storm_heads(storms):
         head['satellite_maps'] = sat.get(head['track_id'], [])
 
-    # 駛流場：每顆颱風頁共用同一組區域圖。加分項，失敗不影響其他產品
+    # 高空圖（500 hPa 駛流場、850 hPa）：每顆颱風頁共用同一組區域圖。加分項，失敗不影響其他產品
     try:
         steer = make_steering_maps(storms)
     except Exception as e:
-        steer = []
-        print(f"[STEER] 駛流場失敗，略過: {e}")
+        steer = {}
+        print(f"[STEER] 高空圖失敗，略過: {e}")
     for tid in dict.fromkeys(s['track_id'] for s in storms):
-        next(s for s in storms if s['track_id'] == tid)['steering_maps'] = steer
+        next(s for s in storms if s['track_id'] == tid).update(steering_maps=steer.get('steer', []), t850_maps=steer.get('t850', []))
 
     # 沿 AIFS 路徑的垂直風切：每顆颱風一張。加分項，失敗不影響其他產品
     try:

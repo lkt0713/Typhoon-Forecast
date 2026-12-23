@@ -15,10 +15,11 @@
 
 - **概況**
   - **衛星雲圖動畫**：向日葵 9 號 B13 紅外線最近 3 小時（每 10 分鐘一幀，共 18 幀），以颱風為中心，彩色強化與黑白兩種
-  - **環境**（三張點開才展開的小卡）
+  - **環境**（四張點開才展開的小卡）
     - **海洋熱含量（OHC）**：由 CMEMS 1/12° 海洋分析計算熱帶氣旋熱潛能，疊上已走過的路徑與 JTWC 預報路徑；另有沿 JTWC 預報路徑每 6 小時取樣的熱含量
     - **垂直風切**：AIFS-single 200–850 hPa 風切，取中心外 200–800 km 平均（SHIPS 的定義），沿 AIFS 路徑每 6 小時一點到 120 小時
-    - **500 hPa 駛流場**：AIFS-single 流線、風速與 5880 gpm 線，疊上同一期 AIFS 路徑
+    - **500 hPa 駛流場**：AIFS-single 高度（每 6 dam 一色）、5880 gpm 線、風標與海平面氣壓，疊上同一期 AIFS 路徑
+    - **850 hPa**：AIFS-single 氣溫（每 1°C 一色）、等溫線、風標與地面高低壓中心
   - **JTWC 官方預報**與**各國官方預報比較**：JTWC、日本氣象廳（JMA）、中央氣象署（CWA）的路徑與強度並列
   - **登陸臺灣與城市侵襲機率**
   - **臺灣各縣市**：各模式中心經過每個縣市 110 公里內的機率，以及中心在附近的時間窗
@@ -30,7 +31,7 @@
 其他頁面：
 
 - **總覽**：目前追蹤的颱風與重點數字
-- **生成潛勢**：各模式的系集生成訊號，每個分頁標出預測會有新系統的成員比例；另附 500 hPa 駛流場（沒有颱風時也更新）
+- **生成潛勢**：各模式的系集生成訊號，每個分頁標出預測會有新系統的成員比例；另附 500 hPa 與 850 hPa 高空圖（沒有颱風時也更新）
 - **歷史**：每顆颱風的實際路徑、各報預報、成績單（颱風結束後自動產生的排名圖）與資料下載；每一年的颱風季有該年所有颱風合計的校驗、依情境拆開的校驗（轉向前／後、起報時強度），以及生成訊號對照（1000 成員系集的生成群 vs 實際生成的颱風）
 - **說明**：各分頁的內容、強度分級、更新內容（點頁首的版本號會直接跳過去；資料在 `generate_forecast_website.py` 的 `CHANGELOG`，改版號時一併補上）
 
@@ -43,7 +44,7 @@
 | 類別 | 來源 |
 |---|---|
 | AI 系集 | Google DeepMind WeatherNext（WN3-C、WN2-C r2、WN2-C r1、WN2-C 1000、GENC） |
-| ECMWF | Open Data：AIFS-ENS + AIFS-single、IFS ENS + HRES；AIFS-single 的 500 hPa 駛流場與 200／850 hPa 風切 |
+| ECMWF | Open Data：AIFS-ENS + AIFS-single、IFS ENS + HRES；AIFS-single 的 500 hPa 高度與風場、850 hPa 氣溫與風場、海平面氣壓，以及 200／850 hPa 風切 |
 | NOAA | NCEP：AIGEFS + AIGFS、GEFS + GFS |
 | 官方預報 | JTWC、日本氣象廳、中央氣象署（氣象資料開放平臺 W-C0034-005） |
 | 海洋熱含量 | Copernicus Marine（CMEMS），備援為 HYCOM |
@@ -55,14 +56,15 @@
 
 | 檔案 | 用途 |
 |---|---|
-| `forecast.py` | 主程式：下載、追蹤配對、繪圖、校驗、官方預報、衛星雲圖、海洋熱含量、垂直風切、駛流場 |
+| `forecast.py` | 主程式：下載、追蹤配對、繪圖、校驗、官方預報、衛星雲圖、海洋熱含量、垂直風切、高空圖 |
 | `generate_forecast_website.py` | 產生網站（`docs/index.html`、樣式與腳本、點開才載入的片段、資料下載檔、通知 feed、離線用的 service worker、分享預覽圖、App 圖示） |
 | `ecmwf_bufr.py` | 把 ECMWF Open Data 的熱帶氣旋路徑 BUFR（IFS ENS／HRES、AIFS）轉成專案的路徑格式，含暴風圈半徑 |
 | `noaa_atcf.py` | 把 NCEP 的 ATCF 路徑（AIGEFS／AIGFS、GEFS／GFS）轉成專案的路徑格式，含暴風圈半徑 |
 | `official.py` | 讀取日本氣象廳與中央氣象署的颱風預報 |
 | `satellite.py` | 下載並解讀向日葵 9 號 B13 原始檔（HSD），裁出颱風附近的亮度溫度 |
 | `ohc.py` | 由 CMEMS／HYCOM 水溫剖面計算熱帶氣旋熱潛能 |
-| `ecmwf_steering.py` | 下載 AIFS-single 500 hPa 高度與風場（駛流場） |
+| `ecmwf_steering.py` | 下載 AIFS-single 500 hPa、850 hPa 與地面氣壓場（高空圖） |
+| `fonts/` | 圖裡中文字用的 Noto Sans TC（SIL OFL 授權，只留常用字） |
 | `ecmwf_shear.py` | 下載 AIFS-single 200／850 hPa 風場，沿路徑計算垂直風切 |
 
 需要的 GitHub Actions secrets：`CWA_API_KEY`（中央氣象署）、`COPERNICUSMARINE_SERVICE_USERNAME`、`COPERNICUSMARINE_SERVICE_PASSWORD`（CMEMS）。沒有設定時，官方預報只顯示 JTWC 與日本氣象廳，海洋熱含量改用 HYCOM。

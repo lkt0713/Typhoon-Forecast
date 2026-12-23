@@ -7,7 +7,7 @@ import pandas as pd  # type: ignore
 from datetime import datetime, timedelta, timezone
 
 # 網站版號，顯示在頁首語言切換鈕右邊。改版時只動這裡 —— HTML 由 f-string 取值。
-SITE_VERSION = "7.3.0"
+SITE_VERSION = "7.4.0"
 
 # 與 forecast.py 的 COLOR_MAP 同一組色票（灰→藍→綠→琥珀→橘→紅→紫），
 # 網頁上的字卡顏色才會跟地圖上的點對得起來。改色時兩邊要一起改。
@@ -666,9 +666,9 @@ def _score_metric_panels(key: str, cards: dict, order: list[str], det_names: set
         hide = '' if i == 0 else ' style="display:none;"'
         panels.append(f'<div class="model-panel" data-track="{_esc(key)}-m" data-model="{mk}"{hide}>'
                       f'{note}{body}</div>')
-    html += (f'<h4 class="score-more" data-i18n="score.more">More measures</h4>'
-             f'<div class="seg model-tabs score-metrics" role="tablist"><span class="seg-ind"></span>'
-             f'{"".join(tabs)}</div>' + ''.join(panels))
+    html += _fold('score.more', 'More measures: along-track, cross-track and intensity',
+                  f'<div class="seg model-tabs score-metrics" role="tablist"><span class="seg-ind"></span>'
+                  f'{"".join(tabs)}</div>' + ''.join(panels))
     return html
 
 
@@ -897,10 +897,10 @@ def _phase_block(card_all: dict, det: set, year: str = '') -> str:
     panels = ''.join(f'<div class="model-panel" data-track="{track}" data-model="{k}"{"" if i == 0 else " style=\"display:none;\""}>'
                      f'{_score_table(ph[k], ARCHIVE_MODEL_ORDER, det, "track")}</div>' for i, (k, _, _) in enumerate(keys))
     n_rec = len(((card_all or {}).get('phase_n') or {}).get('recurved') or [])
-    return (f'<h4 class="arch-sub" data-i18n="season.phase">By situation</h4>'
+    return _fold('season.phase', 'By situation: recurvature and starting intensity', (
             f'<p class="map-note" data-i18n="season.phase.note" data-i18n-n="{n_rec}">Same homogeneous track error, split by situation: before and after the storm recurved '
             f'(the moment the observed track turned from westward to eastward; {n_rec} storms recurved so far), and by the storm\'s intensity at the time the forecast was made.</p>'
-            f'<div class="seg model-tabs" role="tablist"><span class="seg-ind"></span>{tabs}</div>{panels}')
+            f'<div class="seg model-tabs" role="tablist"><span class="seg-ind"></span>{tabs}</div>{panels}'))
 
 
 GENESIS_HIT_KM = 500        # 生成訊號與實際生成點的距離上限
@@ -936,7 +936,7 @@ def _genesis_verif_block(docs_dir: str, year: str) -> str:
     except (OSError, ValueError):
         runs = []
     if not runs:
-        return (f'<h4 class="arch-sub" data-i18n="season.gen">Genesis signals</h4>'
+        return _fold('season.gen', 'Genesis signals compared with the storms that formed',
                 f'<p class="map-note" data-i18n="season.gen.pending">Collecting data: the genesis clusters of the 1000-member ensemble are logged from each run and will be compared with the storms that actually form.</p>')
     # 實際生成：歷史存檔第一筆實況
     all_storms: list = []
@@ -1006,8 +1006,8 @@ def _genesis_verif_block(docs_dir: str, year: str) -> str:
     fa_txt = (f'<p class="map-note" data-i18n="season.gen.fa" data-i18n-fa="{fa}" data-i18n-total="{total}" data-i18n-sig="{len(sigs)}">False alarms: '
               f'{fa} of {total} systems predicted by the 1000-member ensemble had no storm form within 500 km and 3 days (signals with at least {GENESIS_FA_SHARE}% of members; '
               f'{len(sigs)} signals, counting repeated runs of the same system once).</p>' if total else '')
-    return (f'<h4 class="arch-sub" data-i18n="season.gen">Genesis signals</h4>'
-            + (f'<p class="map-note" data-i18n="season.gen.note">For each storm: the earliest run of the 1000-member ensemble in which an unnamed genesis cluster '
+    return _fold('season.gen', 'Genesis signals compared with the storms that formed',
+            (f'<p class="map-note" data-i18n="season.gen.note">For each storm: the earliest run of the 1000-member ensemble in which an unnamed genesis cluster '
             f'(at least {GENESIS_MIN_SHARE}% of members) formed within {GENESIS_HIT_KM} km and ±{GENESIS_HIT_H} h of where and when the storm actually appeared.</p>' if rows else '')
             + table + before + fa_txt)
 
@@ -1242,7 +1242,13 @@ def _intensity_bias_chart(tid: str, models: list, card_all: dict, info: dict) ->
     return tabs + ''.join(panels)
 
 
-ENV_ICONS = {'ohc': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 16c3-3 5 3 8 0s5 3 8 0 3 0 4 0"/></svg>', 'shear': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>', 'steer': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 11h6"/></svg>'}
+ENV_ICONS = {'ohc': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 16c3-3 5 3 8 0s5 3 8 0 3 0 4 0"/></svg>', 'shear': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>', 't850': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0zM12 9v7"/></svg>', 'steer': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 11h6"/></svg>'}
+
+
+def _fold(title_key: str, title: str, body: str, cls: str = '', params: str = '') -> str:
+    """點標題才展開的一段內容（長頁面用）。"""
+    return (f'<details class="fold{" " + cls if cls else ""}"><summary><h4 data-i18n="{title_key}"{params}>{title}</h4></summary>'
+            f'<div class="fold-body">{body}</div></details>')
 
 
 def _fold_notes_html(html: str) -> str:
@@ -1893,8 +1899,12 @@ def _site_url() -> str:
     return url if url.endswith('/') else url + '/'
 
 
-def _font(size: int, bold: bool = True):
+def _font(size: int, bold: bool = True, zh: bool = False):
+    """zh=True 用 repo 自帶的 Noto Sans TC（英數與中文都有）；檔案不在就退回 DejaVu Sans。"""
     from PIL import ImageFont  # type: ignore
+    tc = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts', f'NotoSansTC-{"Bold" if bold else "Regular"}.ttf')
+    if zh and os.path.exists(tc):
+        return ImageFont.truetype(tc, size)
     from matplotlib import font_manager  # type: ignore
     path = font_manager.findfont(font_manager.FontProperties(family='DejaVu Sans', weight='bold' if bold else 'normal'))
     return ImageFont.truetype(path, size)
@@ -2063,6 +2073,16 @@ CAVEAT_INTENSITY = "Read the intensities here as a trend, not as a forecast of p
 # 新版本加在最前面；第一筆的版本號必須等於 SITE_VERSION（tests/test_site.py 會檢查）。
 # 每點是 (中文, English)，寫給使用者看：說「看得到什麼」，不寫檔名與程式細節。
 CHANGELOG = [
+    ('7.4.0', '2026-12-23', [
+        ('新增 850 hPa 圖：低層氣溫、風場與地面高低壓中心，看得到冷空氣、鋒面與西南氣流',
+         'New 850 hPa map: low-level temperature, wind and pressure centers, showing cold air, fronts and the southwesterly flow'),
+        ('500 hPa 駛流場改版：高度用顏色分層，加上風標與海平面氣壓線，太平洋高壓的範圍更明顯',
+         'The 500 hPa steering map is redrawn: height in color bands with wind barbs and sea-level pressure, so the subtropical high stands out'),
+        ('所有圖裡的標題、圖例與說明都加上中文',
+         'Titles, legends and notes inside every image are now in Chinese as well as English'),
+        ('說明頁與歷史頁變短：次要的內容收起來，點標題就展開',
+         'About and Archive are shorter: secondary sections are folded and open when you tap the heading'),
+    ]),
     ('7.3.0', '2026-12-23', [
         ('沒有颱風時，總覽直接說有幾個模式預測可能有新系統生成；封面改放訊號最強的模式，不再固定是空白圖',
          'With no active storm, Overview now says how many models see a new system forming, and shows the map of the model with the strongest signal instead of a blank one'),
@@ -2282,6 +2302,9 @@ NOTE_RADII = "In the style of the JTWC warning graphic &nbsp;·&nbsp; Navy line 
 
 NOTE_SHOWDOWN = "Drawn when the storm ended. Track error (km) by forecast lead, homogeneous sample: every model is scored on the same forecasts, against the JTWC warning positions &nbsp;·&nbsp; Overall = how far behind the best model each one was, averaged over 24–120 h, so the long leads with big errors do not decide it alone &nbsp;·&nbsp; Intensity |e| = mean absolute wind error (bias: + too strong, − too weak) &nbsp;·&nbsp; Official forecasts are ranked only among themselves, each checked against its own positions, on the forecasts all of them issued"
 
+STEER_NOTE = "AIFS-single 500 hPa height (colors), wind barbs and sea-level pressure (black lines) &nbsp;·&nbsp; Thick white line = 5880 gpm, the usual edge of the subtropical high"
+T850_NOTE = "AIFS-single 850 hPa temperature (colors) and wind barbs, with sea-level pressure centers (H, L)"
+
 TEASER_THUMB = 'genesis_teaser.jpg'
 STEER_THUMB = 'steer_teaser.jpg'
 
@@ -2329,8 +2352,9 @@ def _write_share_image(docs_dir: str, lead: dict | None, updated: str, genesis_p
         d.text((44, 210 + size + 22), sub, font=_font(30, bold=False), fill='white')
         d.rounded_rectangle([44, 210 + size + 76, 44 + 150, 210 + size + 84], 4, fill=lead['color'])
     else:
-        d.text((44, 210), 'Genesis\nOutlook', font=_font(56), fill='white', spacing=10)
-    d.text((44, H - 84), 'Updated', font=_font(22, bold=False), fill='#8fa6ba')
+        d.text((44, 200), '生成潛勢', font=_font(68, zh=True), fill='white')
+        d.text((44, 292), 'Genesis Outlook', font=_font(32), fill='#c9dbea')
+    d.text((44, H - 92), '更新 Updated', font=_font(22, bold=False, zh=True), fill='#8fa6ba')
     d.text((44, H - 56), updated, font=_font(26), fill='white')
     card.save(os.path.join(docs_dir, SHARE_IMAGE), optimize=True)
     return True
@@ -2609,27 +2633,28 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 </div>
             </a>"""
 
-    # 駛流場圖沒有颱風時也照常更新：颱風頁不在時，總覽放封面、生成潛勢頁放整組圖
-    steer_items, _steer_tracks = [], []
+    # 高空圖（500 hPa 駛流場、850 hPa）沒有颱風時也照常更新：颱風頁不在時，總覽放封面、生成潛勢頁放整組圖
+    steer_items, t850_items, _steer_tracks = [], [], []
     try:
         with open(os.path.join(_docs, 'WP_Steering.json'), encoding='utf-8') as fh:
             _mark = json.load(fh) or {}
         _steer_tracks = _mark.get('tracks') or []
-        steer_items = [(f'+{st} h', p) for st in _mark.get('steps') or []
-                       if os.path.exists(p := os.path.join(_docs, f'WP_Steering_{int(st):03d}h.png'))]
+        _maps = lambda key, prefix: [(f'+{st} h', p) for st in _mark.get(key) or []
+                                     if os.path.exists(p := os.path.join(_docs, f'{prefix}{int(st):03d}h.png'))]
+        steer_items, t850_items = _maps('steps', 'WP_Steering_'), _maps('steps850', 'WP_T850_')
     except (OSError, ValueError, TypeError):
         pass
     if steer_items and _genesis_entries and not infos:
         _steer_src = _write_teaser_thumb(_docs, steer_items[0][1], STEER_THUMB) or os.path.basename(steer_items[0][1])
         genesis_teaser += f"""
             <div class="section-head reveal">
-                <div><h3 data-i18n="panel.steer">Steering Flow (500 hPa)</h3></div>
+                <div><h3 data-i18n="panel.upper">Upper-air maps</h3></div>
             </div>
             <a class="genesis-teaser reveal" href="#/genesis" data-jump="sec-env-steer">
-                <div class="teaser-img"><img src="{_esc(_steer_src)}" alt="Steering flow map preview" loading="lazy" decoding="async"></div>
+                <div class="teaser-img"><img src="{_esc(_steer_src)}" alt="500 hPa map preview" loading="lazy" decoding="async"></div>
                 <div class="teaser-body">
-                    <p data-i18n="steer.teaser">Which way would the large-scale flow carry a storm? 500 hPa winds and the edge of the subtropical high (the 5880 line), now to +120 h.</p>
-                    <span class="tile-cta" data-i18n="steer.open">View steering flow →</span>
+                    <p data-i18n="steer.teaser">Which way would the large-scale flow carry a storm, and where is the cold air? 500 hPa height with the edge of the subtropical high (the 5880 line), and 850 hPa temperature and wind, now to +120 h.</p>
+                    <span class="tile-cta" data-i18n="steer.open">View upper-air maps →</span>
                 </div>
             </a>"""
 
@@ -2949,12 +2974,17 @@ def generate_forecast_html(storms: list[dict], output_path: str,
             sections.append((sec_id, 'sub.steer', 'Steering'))
             steer_html = _tabbed_image_panel(
                 sec_id, f"{key_prefix}-steer", '🌬️', 'panel.steer', 'Steering Flow (500 hPa)',
-                steer_items, 'note.steer',
-                'AIFS-single 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) '
-                '&nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move '
-                'around it, west while the high extends west, turning north where it ends &nbsp;·&nbsp; '
-                'Navy line and dot = AIFS-single track and the storm\'s position at that time',
-                f"{track_id} Steering Flow")
+                steer_items, 'note.steer', STEER_NOTE, f"{track_id} 500 hPa height and wind")
+
+        t850_html = ""
+        _t850 = next((m.get('t850_maps') for m in models if isinstance(m, dict) and m.get('t850_maps')), None)
+        _t850_items = [(lbl, p) for lbl, p in (_t850 or []) if p and os.path.exists(p)]
+        if _t850_items:
+            sec_id = f"sec-{key_prefix}-t850"
+            sections.append((sec_id, 'sub.t850', '850 hPa'))
+            t850_html = _tabbed_image_panel(
+                sec_id, f"{key_prefix}-t850", '🌡️', 'panel.t850', 'Low-level Temperature and Wind (850 hPa)',
+                _t850_items, 'note.t850', T850_NOTE, f"{track_id} 850 hPa temperature and wind")
         score_html = ""
         _card_m = next((m for m in models if isinstance(m, dict) and 'scorecard' in m), None)
         _exp = _write_storm_exports(os.path.dirname(output_path) or '.', track_id, models,
@@ -3171,13 +3201,14 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                   _best_model(_card_m.get('scorecard_all') if _card_m else {}, _card_m.get('scorecard') if _card_m else {})]
         summary_html = _storm_summary(info, city_cols, extras, _risk_rows(models))
 
-        # 環境三張圖（海洋熱含量、風切、駛流場）收成一排小卡，點開才展開：概況分頁原本約 6000 px 長
+        # 環境四種圖（海洋熱含量、風切、500 hPa 駛流場、850 hPa）收成一排小卡，點開才展開：概況分頁原本約 6000 px 長
         _env = [(k, tk, tt, sk, st, h) for k, tk, tt, sk, st, h in (
             ('ohc', 'sub.ohc', 'Ocean heat', 'env.ohc', 'Ocean heat content along the JTWC forecast track', ohc_html),
             ('shear', 'sub.shear', 'Shear', 'env.shear', '200–850 hPa wind shear along the AIFS track', shear_html),
-            ('steer', 'sub.steer', 'Steering', 'env.steer', '500 hPa steering flow', steer_html)) if h.strip()]
+            ('steer', 'sub.steer', 'Steering', 'env.steer', '500 hPa height, wind and sea-level pressure', steer_html),
+            ('t850', 'sub.t850', '850 hPa', 'env.t850', 'Low-level temperature and wind', t850_html)) if h.strip()]
         if len(_env) >= 2:
-            env_html = '<div class="env-tiles">' + ''.join(
+            env_html = f'<div class="env-tiles{" n4" if len(_env) == 4 else ""}">' + ''.join(
                 f'<details class="env-tile"><summary><span class="env-ic">{ENV_ICONS[k]}</span>'
                 f'<span class="env-t" data-i18n="{tk}">{tt}</span><span class="env-s" data-i18n="{sk}">{st}</span></summary>{h}</details>'
                 for k, tk, tt, sk, st, h in _env) + '</div>'
@@ -3329,11 +3360,11 @@ def generate_forecast_html(storms: list[dict], output_path: str,
         if steer_items:
             steer_panel = _tabbed_image_panel(
                 'sec-env-steer', 'env-steer', '🌬️', 'panel.steer', 'Steering Flow (500 hPa)', steer_items,
-                'note.steer' if _steer_tracks else 'note.steer.env',
-                'AIFS-single 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) '
-                '&nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move '
-                'around it, west while the high extends west, turning north where it ends &nbsp;·&nbsp; Tabs = forecast hour',
-                'Steering Flow')
+                'note.steer' if _steer_tracks else 'note.steer.env', STEER_NOTE, '500 hPa height and wind')
+        if t850_items:
+            steer_panel += _tabbed_image_panel(
+                'sec-env-t850', 'env-t850', '🌡️', 'panel.t850', 'Low-level Temperature and Wind (850 hPa)', t850_items,
+                'note.t850' if _steer_tracks else 'note.t850.env', T850_NOTE, '850 hPa temperature and wind')
         genesis_view = f"""
     <section class="view" data-view="genesis" data-title-key="nav.genesis">
         <div class="page">
@@ -3418,10 +3449,10 @@ def generate_forecast_html(storms: list[dict], output_path: str,
             title = (f'<span data-i18n="season.title" data-i18n-y="{y0}">{y0} season</span>' if len(_SEASON_YEARS) == 1
                      else '<span data-i18n="season.titles">Season by season</span>')
             season_html = f"""
-            <div class="panel reveal" id="sec-season">
-                <div class="panel-header"><span class="panel-icon">📊</span>{title}</div>
+            <details class="panel fold-panel reveal" id="sec-season" open>
+                <summary class="panel-header"><span class="panel-icon">📊</span>{title}</summary>
                 {body}
-            </div>"""
+            </details>"""
         archive_view = f"""
     <section class="view" data-view="archive" data-title-key="nav.archive">
         <div class="page">
@@ -3456,69 +3487,72 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 <div class="kicker" data-i18n="about.kicker">About</div>
                 <h2 class="page-title" data-i18n="about.title">How to read this site</h2>
                 <p class="page-lead" data-i18n="about.intro">AI and physics-based ensemble forecasts for Western Pacific tropical cyclones, redrawn in one style every 10–15 minutes beside the official forecasts from JTWC, JMA (Japan) and CWA (Taiwan). One model menu switches every chart to the same model.</p>
-                <ul class="about-tabs" data-i18n="about.tabs"><li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, steering flow), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li></ul>
+                <ul class="about-tabs" data-i18n="about.tabs"><li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, 500 and 850 hPa maps), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li></ul>
             </div>
             {_changelog_html()}
             <div class="about-grid">
-                <div class="panel reveal about-scale">
-                    <div class="panel-header"><span class="panel-icon">🎨</span><span data-i18n="about.scale">Intensity categories</span></div>
+                <details class="panel fold-panel reveal about-scale" data-fold-phone open>
+                    <summary class="panel-header"><span class="panel-icon">🎨</span><span data-i18n="about.scale">Intensity categories</span></summary>
                     <div class="scale-table">{scale_rows}</div>
-                </div>
+                </details>
                 <div class="panel reveal about-read">
                     <div class="panel-header"><span class="panel-icon">🧭</span><span data-i18n="about.reading">Reading the maps</span></div>
                     <div class="read-list">
-                        <div><h4 data-i18n="panel.sat">Satellite Loop (last 3 hours)</h4><p class="map-note" data-i18n="note.sat"></p></div>
-                        <div><h4 data-i18n="panel.ohc">Ocean Heat Content</h4><p class="map-note" data-i18n="note.ohc"></p></div>
-                        <div><h4 data-i18n="panel.ohctrack">Ocean Heat Content along the JTWC Track</h4><p class="map-note" data-i18n="note.ohctrack"></p></div>
-                        <div><h4 data-i18n="panel.shear">Vertical Wind Shear along the AIFS Track</h4><p class="map-note" data-i18n="note.shear"></p></div>
-                        <div><h4 data-i18n="panel.steer">Steering Flow (500 hPa)</h4><p class="map-note" data-i18n="note.steer"></p></div>
-                                                <div><h4 data-i18n="panel.jtwc">JTWC Official Forecast</h4><p class="map-note" data-i18n="note.jtwc"></p></div>
-                        <div><h4 data-i18n="panel.official">Official Forecasts Compared</h4><p class="map-note" data-i18n="note.official"></p></div>
-                        <div><h4 data-i18n="panel.cities">Taiwan Landfall &amp; City Strike Probability</h4><p class="map-note" data-i18n="note.cities"></p></div>
-                        <div><h4 data-i18n="panel.comparison">Multi-Model Comparison</h4><p class="map-note" data-i18n="note.comparison"></p></div>
-                        <div><h4 data-i18n="panel.ensemble120">Ensemble Track Forecast (0–120 h)</h4><p class="map-note" data-i18n="note.ensemble120"></p></div>
-                        <div><h4 data-i18n="panel.ensemble">Ensemble Track Forecast</h4><p class="map-note" data-i18n="note.ensemble" data-i18n-model="WN3-C / GENC / AIFS / ECMWF / AIGFS / GFS"></p></div>
-                        <div><h4 data-i18n="panel.anim.generic">Track Evolution Animation</h4><p class="map-note" data-i18n="note.anim"></p></div>
-                        <div><h4 data-i18n="panel.tmap">Interactive Track Map</h4><p class="map-note" data-i18n="note.tmap"></p></div>
-                        <div><h4 data-i18n="panel.trend">Track Trend</h4><p class="map-note" data-i18n="note.trend"></p></div>
-                        <div><h4 data-i18n="panel.radii">Wind Radii Forecast</h4><p class="map-note" data-i18n="note.radii"></p></div>
-                        <div><h4 data-i18n="panel.strike">Strike Probability</h4><p class="map-note" data-i18n="note.strike"></p></div>
-                        <div><h4 data-i18n="panel.strikex">Strike Probability by Period</h4><p class="map-note" data-i18n="note.strikex"></p></div>
-                        <div><h4 data-i18n="panel.plume">Intensity Forecast</h4><p class="map-note" data-i18n="note.plume"></p></div>
-                        <div><h4 data-i18n="panel.score">Track Error by Model</h4><p class="map-note" data-i18n="note.score"></p></div>
-                        <div><h4 data-i18n="arch.title">Storm Archive</h4><p class="map-note" data-i18n="arch.lead"></p></div>
-                        <div><h4 data-i18n="nav.genesis">Genesis</h4><p class="map-note" data-i18n="note.genesis" data-i18n-source="Google DeepMind / ECMWF Open Data / NOAA NCEP"></p></div>
+                        <details class="fold"><summary><h4 data-i18n="panel.sat">Satellite Loop (last 3 hours)</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.sat"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.ohc">Ocean Heat Content</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.ohc"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.ohctrack">Ocean Heat Content along the JTWC Track</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.ohctrack"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.shear">Vertical Wind Shear along the AIFS Track</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.shear"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.steer">Steering Flow (500 hPa)</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.steer"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.t850">Low-level Temperature and Wind (850 hPa)</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.t850"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.jtwc">JTWC Official Forecast</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.jtwc"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.official">Official Forecasts Compared</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.official"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.cities">Taiwan Landfall &amp; City Strike Probability</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.cities"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.comparison">Multi-Model Comparison</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.comparison"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.ensemble120">Ensemble Track Forecast (0–120 h)</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.ensemble120"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.ensemble">Ensemble Track Forecast</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.ensemble" data-i18n-model="WN3-C / GENC / AIFS / ECMWF / AIGFS / GFS"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.anim.generic">Track Evolution Animation</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.anim"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.tmap">Interactive Track Map</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.tmap"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.trend">Track Trend</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.trend"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.radii">Wind Radii Forecast</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.radii"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.strike">Strike Probability</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.strike"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.strikex">Strike Probability by Period</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.strikex"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.plume">Intensity Forecast</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.plume"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="panel.score">Track Error by Model</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.score"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="arch.title">Storm Archive</h4></summary><div class="fold-body"><p class="map-note" data-i18n="arch.lead"></p></div></details>
+                        <details class="fold"><summary><h4 data-i18n="nav.genesis">Genesis</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.genesis" data-i18n-source="Google DeepMind / ECMWF Open Data / NOAA NCEP"></p></div></details>
                     </div>
                 </div>
-                <div class="panel reveal about-keys">
-                    <div class="panel-header"><span class="panel-icon">⌨️</span><span data-i18n="about.keys">Keyboard shortcuts</span></div>
+                <details class="panel fold-panel reveal about-keys" data-fold-phone open>
+                    <summary class="panel-header"><span class="panel-icon">⌨️</span><span data-i18n="about.keys">Keyboard shortcuts</span></summary>
                     <div class="keys-list">
                         <div><span><kbd>1</kbd>–<kbd>{min(9, len(routes))}</kbd></span><span data-i18n="key.views">Switch pages</span></div>
                         <div><span><kbd>Space</kbd></span><span data-i18n="key.play">Play / pause the animation on screen</span></div>
                         <div><span><kbd>←</kbd><kbd>→</kbd></span><span data-i18n="key.seek">Step animation frames</span></div>
                         <div><span><kbd>Esc</kbd></span><span data-i18n="key.esc">Close the enlarged image</span></div>
                     </div>
-                </div>
-                <div class="panel reveal about-app">
-                    <div class="panel-header"><span class="panel-icon">📱</span><span data-i18n="about.app">Use it like an app</span></div>
+                </details>
+                <details class="panel fold-panel reveal about-app" data-fold-phone open>
+                    <summary class="panel-header"><span class="panel-icon">📱</span><span data-i18n="about.app">Use it like an app</span></summary>
                     <p class="map-note" data-i18n="about.app.text">iPhone: open the site in Safari, tap Share → Add to Home Screen. Android: open it in Chrome, tap ⋮ → Add to home screen. It opens full screen like an app and always shows the latest forecast. Links shared on LINE or Facebook show a preview card with the latest map, storm name, intensity and update time.</p>
-                </div>
+                </details>
                 <div class="panel reveal disclaimer">
                     <div class="panel-header"><span class="panel-icon">⚠️</span><span data-i18n="about.notice">Notice</span></div>
                     <p data-i18n="about.disclaimer">Not for operational use. For official warnings, follow your national meteorological agency.</p>
                     <p class="map-note" data-i18n="about.prob">Probabilities on this site are the share of ensemble members that forecast an outcome — a measure of how much the models agree, not an official forecast probability. A deterministic run (AIFS-single, ECMWF HRES, AIGFS, GFS) is a single possible scenario.</p>
                 </div>
             </div>
-            <div class="panel reveal about-alerts">
-                <div class="panel-header"><span class="panel-icon">🔔</span><span data-i18n="about.alerts">Alerts</span></div>
+            <details class="panel fold-panel reveal about-alerts" data-fold-phone open>
+                <summary class="panel-header"><span class="panel-icon">🔔</span><span data-i18n="about.alerts">Alerts</span></summary>
                 <p class="map-note" style="margin-top:0" data-i18n="about.alerts.text">New systems, naming, intensity-category changes, forecast shifts of 150 km or more and Taiwan landfall chance changes of 10 points or more, as soon as an update notices them.</p>
                 <p class="dl-row"><span data-i18n="about.alerts.sub">Subscribe:</span> <a href="feed.xml">RSS</a> · <a href="feed.json">JSON Feed</a></p>
-            </div>
-            <div class="section-head reveal">
-                <div><h3 data-i18n="sec.models">Forecast models</h3></div>
-                <span class="legend-inline"><span class="model-state on"></span><span data-i18n="models.on">Output in this run</span></span>
-            </div>
-            <div class="model-grid">{model_cards}</div>
+            </details>
+            <details class="fold-sec" data-fold-phone open>
+                <summary class="section-head reveal">
+                    <h3 data-i18n="sec.models">Forecast models</h3>
+                    <span class="legend-inline"><span class="model-state on"></span><span data-i18n="models.on">Output in this run</span></span>
+                </summary>
+                <div class="model-grid">{model_cards}</div>
+            </details>
         </div>
     </section>"""
 
@@ -4339,7 +4373,26 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
 @media (max-width: 345px) { .score-table { font-size: .72em; } }
 .run-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
 .off-table td.c-off { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.score-more { margin: 28px 0 10px; font-size: 1em; font-weight: 750; }
+/* 點標題才展開的段落（.fold）與整塊面板（.fold-panel、.fold-sec） */
+.fold { border-top: 1px solid var(--border); }
+.panel > .fold, .model-panel > .fold, .lazy-frag > .fold { margin-top: 18px; }
+.fold + .fold { margin-top: 0; }
+.fold > summary, .fold-panel > summary, .fold-sec > summary { list-style: none; cursor: pointer; }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 10px 6px 10px 2px; }
+.fold > summary::-webkit-details-marker, .fold-panel > summary::-webkit-details-marker, .fold-sec > summary::-webkit-details-marker { display: none; }
+.fold > summary h4 { margin: 0; font-size: 1em; font-weight: 700; line-height: 1.45; }
+.fold > summary::after, .fold-panel > summary::after, .fold-sec > summary::after {
+    content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 auto;
+    border-right: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2); transform: rotate(45deg); transition: transform .25s; }
+.fold[open] > summary::after, .fold-panel[open] > summary::after, .fold-sec[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.fold > summary:hover h4, .fold-panel > summary:hover, .fold-sec > summary:hover h3 { color: var(--accent); }
+.fold > summary:focus-visible, .fold-panel > summary:focus-visible, .fold-sec > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.fold-body { padding: 2px 2px 16px; }
+.fold-panel:not([open]) > summary { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.fold-sec > summary { align-items: center; margin-bottom: 16px; }
+.fold-sec > summary .legend-inline { margin-left: auto; }
+.fold-sec > summary::after { margin-left: 4px; }
+@media (max-width: 600px) { .fold-sec:not([open]) > summary .legend-inline { display: none; } }
 /* ── 颱風歷史存檔 ── */
 .arch-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 12px; margin: 18px 0 22px; }
 .arch-year { margin: 22px 0 -6px; font-size: 1.05em; font-weight: 750; color: var(--text-2); }
@@ -4471,9 +4524,9 @@ kbd { background: var(--surface-3); border: 1px solid var(--border); border-bott
 }
 .scale-row { display:grid; grid-template-columns: 70px 1fr auto; align-items:center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-weight: 650; font-size:.9em; }
 .scale-row .badge-cat { text-align:center; }
-.read-list { display:grid; gap: 16px; }
-.read-list h4 { font-size: .92em; font-weight: 800; }
-.read-list .map-note { margin-top: 4px; }
+.read-list { margin-top: -10px; }
+.read-list > .fold:first-child { border-top: 0; }
+.read-list .map-note { margin-top: 0; }
 .keys-list { display:grid; gap: 10px; font-size:.9em; }
 .keys-list div { display:flex; justify-content:space-between; gap: 12px; align-items:center; padding-bottom: 10px; border-bottom: 1px dashed var(--border); }
 .keys-list div:last-child { border-bottom:0; padding-bottom:0; }
@@ -5255,7 +5308,9 @@ footer { border-top: 0; padding: 0 24px 16px; margin-top: 24px; }
 .env-tile .env-s { grid-column: 2; font-size: .84em; color: var(--text-2); line-height: 1.45; }
 .env-tile > .panel { border: 0 !important; box-shadow: none !important; background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 0; padding: 0 18px 18px; opacity: 1 !important; transform: none !important; }
 .env-tile > .panel > .panel-header { display: none; }
-@media (max-width: 700px) { .env-tiles { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1001px) { .env-tiles.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .env-tiles.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .env-tiles, .env-tiles.n4 { grid-template-columns: minmax(0, 1fr); } }
 .sec-select { max-width: 11em; text-overflow: ellipsis; }
 @media (max-width: 600px) {
     /* 手機：區塊與模式兩個選單排同一列 */
@@ -5458,8 +5513,9 @@ const I18N = {
     'genesis.sum.none': 'None of the {n} models shows a clear genesis signal (10% of members or more). Highest: {top}, {p}.',
     'genesis.sum.zero': 'No member of any of the {n} models forecasts a new system in this run.',
     'genesis.share.note': 'Percentage on each tab = share of ensemble members in which a new system forms south of 30°N in the map area and lasts at least 12 h. Storms already being tracked are not counted. Forecast length: GEFS 5 days, ECMWF-ENS 6 or 15 days, the others 15 days.',
-    'steer.teaser':     'Which way would the large-scale flow carry a storm? 500 hPa winds and the edge of the subtropical high (the 5880 line), now to +120 h.',
-    'steer.open':       'View steering flow →',
+    'steer.teaser':     'Which way would the large-scale flow carry a storm, and where is the cold air? 500 hPa height with the edge of the subtropical high (the 5880 line), and 850 hPa temperature and wind, now to +120 h.',
+    'steer.open':       'View upper-air maps →',
+    'panel.upper':      'Upper-air maps',
     'genesis.open':     'Explore outlook →',
     'genesis.compare':  'Compare models',
     'genesis.compare.hint': 'Drag the divider to compare two models',
@@ -5509,13 +5565,13 @@ const I18N = {
     'score.tab.allst.homog': 'All storms · homogeneous',
     'score.legend.tip': 'The three most accurate models are highlighted. Tap a model in the legend to show only that line; tap it again to show all.',
     'frag.loading':     'Loading…',
-    'season.phase':     'By situation',
+    'season.phase':     'By situation: recurvature and starting intensity',
     'season.phase.note': 'Same homogeneous track error, split by situation: before and after the storm recurved (the moment the observed track turned from westward to eastward; {n} storms recurved so far), and by the storm\'s intensity at the time the forecast was made.',
     'season.ph.pre':    'Before recurvature',
     'season.ph.post':   'After recurvature',
     'season.ph.weak':   'Init: TS or weaker',
     'season.ph.typhoon': 'Init: typhoon',
-    'season.gen':       'Genesis signals',
+    'season.gen':       'Genesis signals compared with the storms that formed',
     'season.gen.pending': 'Collecting data: the genesis clusters of the 1000-member ensemble are logged from each run and will be compared with the storms that actually form.',
     'season.gen.note':  'For each storm: the earliest run of the 1000-member ensemble in which an unnamed genesis cluster (at least 10% of members) formed within 500 km and ±48 h of where and when the storm actually appeared.',
     'season.gen.storm': 'Storm',
@@ -5611,7 +5667,8 @@ const I18N = {
     'sp.label':         'Section',
     'env.ohc':          'Ocean heat content along the JTWC forecast track',
     'env.shear':        '200–850 hPa wind shear along the AIFS track',
-    'env.steer':        '500 hPa steering flow',
+    'env.steer':        '500 hPa height, wind and sea-level pressure',
+    'env.t850':         'Low-level temperature and wind',
     'mp.fallback':      'No {m} here · showing {y}',
     'note.how':         'How to read this',
     'tmap.fail':        'The map could not load. Reload the page to try again.',
@@ -5628,9 +5685,13 @@ const I18N = {
     'score.official':   'JTWC / JMA / CWA rows are the official forecasts, each verified against its own positions (JTWC warnings, JMA and CWA analyses) and its own wind scale, so they are ranked only among themselves: the homogeneous tab uses only the forecasts all of them issued for the same time, the all-forecasts tab each one’s full set.',
     'note.ohc':         'Tropical cyclone heat potential: heat stored above 26 °C between the sea surface and the 26 °C isotherm (kJ/cm²), computed from the latest daily CMEMS (Copernicus Marine) 1/12° ocean analysis, or HYCOM (US Navy) as a backup &nbsp;·&nbsp; A thick warm layer keeps the water under a typhoon warm even when it stirs the ocean, which favors strengthening; about 50 kJ/cm² (yellow and warmer) is a common threshold &nbsp;·&nbsp; Black = water colder than 26 °C or land &nbsp;·&nbsp; Dot = current JTWC position, solid line = track so far, dashed = JTWC forecast (dots every 24 h)',
     'sub.steer':        'Steering',
+    'sub.t850':         '850 hPa',
     'panel.steer':      'Steering Flow (500 hPa)',
-    'note.steer':       'AIFS-single (ECMWF\'s AI model) 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) &nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Navy line and dot = AIFS-single track and the storm\'s position at that time &nbsp;·&nbsp; Tabs = forecast hour',
-    'note.steer.env':   'AIFS-single (ECMWF\'s AI model) 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) &nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Tabs = forecast hour',
+    'note.steer':       'AIFS-single (ECMWF\'s AI model). Colors = height of the 500 hPa surface, one color per 6 dam (60 m), red = high, blue and purple = low &nbsp;·&nbsp; Thick white line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Wind barbs = 500 hPa wind, roughly the flow that carries a storm &nbsp;·&nbsp; Thin black lines, H and L = sea-level pressure (hPa) &nbsp;·&nbsp; Navy line and dot = AIFS-single track and the storm\'s position at that time &nbsp;·&nbsp; Tabs = forecast hour',
+    'note.steer.env':   'AIFS-single (ECMWF\'s AI model). Colors = height of the 500 hPa surface, one color per 6 dam (60 m), red = high, blue and purple = low &nbsp;·&nbsp; Thick white line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Wind barbs = 500 hPa wind, roughly the flow that carries a storm &nbsp;·&nbsp; Thin black lines, H and L = sea-level pressure (hPa) &nbsp;·&nbsp; Tabs = forecast hour',
+    'panel.t850':       'Low-level Temperature and Wind (850 hPa)',
+    'note.t850':        'AIFS-single, about 1.5 km above the sea. Colors = air temperature, one color per degree; white lines every 2°C, dark red line = 0°C &nbsp;·&nbsp; Tightly packed lines = a front. Cold, dry air reaching a storm weakens it or starts its change into an extratropical cyclone &nbsp;·&nbsp; Wind barbs = 850 hPa wind: strong southwesterlies south of a storm feed it moisture and can bring heavy rain far from the center &nbsp;·&nbsp; H and L = sea-level pressure centers &nbsp;·&nbsp; Gray = terrain higher than the 850 hPa surface &nbsp;·&nbsp; Navy line and dot = AIFS-single track and the storm\'s position at that time &nbsp;·&nbsp; Tabs = forecast hour',
+    'note.t850.env':    'AIFS-single, about 1.5 km above the sea. Colors = air temperature, one color per degree; white lines every 2°C, dark red line = 0°C &nbsp;·&nbsp; Tightly packed lines = a front. Cold, dry air reaching a storm weakens it or starts its change into an extratropical cyclone &nbsp;·&nbsp; Wind barbs = 850 hPa wind: strong southwesterlies south of a storm feed it moisture and can bring heavy rain far from the center &nbsp;·&nbsp; H and L = sea-level pressure centers &nbsp;·&nbsp; Gray = terrain higher than the 850 hPa surface &nbsp;·&nbsp; Tabs = forecast hour',
     'score.m.track': 'Track',
     'score.more':     'More measures: along-track, cross-track and intensity',
     'score.m.at': 'Along-track',
@@ -5697,7 +5758,7 @@ const I18N = {
     'about.kicker':     'About',
     'about.title':      'How to read this site',
     'about.intro':      'AI and physics-based ensemble forecasts for Western Pacific tropical cyclones, redrawn in one style every 10–15 minutes beside the official forecasts from JTWC, JMA (Japan) and CWA (Taiwan). One model menu switches every chart to the same model.',
-    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, steering flow), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li>',
+    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, 500 and 850 hPa maps), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li>',
     'about.prob':       'Probabilities on this site are the share of ensemble members that forecast an outcome — a measure of how much the models agree, not an official forecast probability. A deterministic run (AIFS-single, ECMWF HRES, AIGFS, GFS) is a single possible scenario.',
     'about.scale':      'Intensity categories',
     'about.reading':    'Reading the maps',
@@ -5794,8 +5855,9 @@ const I18N = {
     'genesis.sum.none': '{n} 個模式都沒有明顯的生成訊號（10% 以上的成員才算）。最高的是 {top}：{p}。',
     'genesis.sum.zero': '這一期 {n} 個模式的所有成員都沒有預測新系統生成。',
     'genesis.share.note': '分頁上的百分比＝預測會有新系統的成員比例：生成點在 30°N 以南、走進圖中範圍、延續至少 12 小時才算；已經在追蹤的颱風不算。預報長度：GEFS 5 天、ECMWF-ENS 6 或 15 天、其他 15 天。',
-    'steer.teaser':     '大環境的氣流會把颱風往哪裡帶？500 hPa 的風場與太平洋高壓邊緣（5880 線），從現在到 +120 小時。',
-    'steer.open':       '看駛流場 →',
+    'steer.teaser':     '大環境的氣流會把颱風往哪裡帶、冷空氣到哪裡了？500 hPa 高度與太平洋高壓邊緣（5880 線），以及 850 hPa 氣溫與風場，從現在到 +120 小時。',
+    'steer.open':       '看高空圖 →',
+    'panel.upper':      '高空圖',
     'genesis.open':     '查看生成潛勢 →',
     'genesis.compare':  '模式比較',
     'genesis.compare.hint': '拖曳分隔線比較兩個模式',
@@ -5845,13 +5907,13 @@ const I18N = {
     'score.tab.allst.homog': '所有颱風・同質樣本',
     'score.legend.tip': '預設突顯最準的三個模式。點圖例裡的模式只看那條線，再點一次全部顯示。',
     'frag.loading':     '載入中…',
-    'season.phase':     '依情境',
+    'season.phase':     '依情境：轉向前後、起報時的強度',
     'season.phase.note': '同一份同質樣本的路徑誤差，依情境拆開：颱風轉向前／後（實況路徑由西行轉東行的那一刻切，目前 {n} 顆颱風有轉向），以及起報當時颱風的強度。',
     'season.ph.pre':    '轉向前',
     'season.ph.post':   '轉向後',
     'season.ph.weak':   '起報時：熱帶風暴以下',
     'season.ph.typhoon': '起報時：颱風',
-    'season.gen':       '生成訊號對照',
+    'season.gen':       '生成訊號對照：預測的系統後來有沒有生成',
     'season.gen.pending': '資料收集中：每一報都會記錄 1000 成員系集的生成群，之後跟真的生成的颱風對照。',
     'season.gen.note':  '每顆颱風：1000 成員系集最早在哪一報就有未命名的生成群（至少 10% 成員），其生成點與時間落在颱風實際出現位置 500 公里、±48 小時內。',
     'season.gen.storm': '颱風',
@@ -5947,7 +6009,8 @@ const I18N = {
     'sp.label':         '區塊',
     'env.ohc':          '沿 JTWC 預報路徑的海洋熱含量',
     'env.shear':        '沿 AIFS 路徑的 200–850 hPa 垂直風切',
-    'env.steer':        '500 hPa 駛流場',
+    'env.steer':        '500 hPa 高度、風場與海平面氣壓',
+    'env.t850':         '低層氣溫與風場',
     'mp.fallback':      '這張圖沒有 {m}，顯示 {y}',
     'note.how':         '怎麼看這張圖',
     'tmap.fail':        '地圖載入失敗，請重新整理頁面再試一次。',
@@ -5964,9 +6027,13 @@ const I18N = {
     'score.official':   'JTWC／JMA／CWA 列是官方預報，各自以自己的定位（JTWC 警報、日本氣象廳與中央氣象署自己的分析位置）與自己的風速校驗，所以不和模式一起排名，只在彼此之間比：「同質樣本」分頁只用三家同一時間都有發布的預報，「全部樣本」分頁則各自用自己全部的預報。',
     'note.ohc':         '熱帶氣旋熱潛能：海面到 26 °C 等溫線之間、高於 26 °C 的熱量（kJ/cm²），由 CMEMS（歐盟哥白尼海洋服務）1/12° 最新一天的海洋分析計算，取不到時改用 HYCOM（美國海軍） &nbsp;·&nbsp; 暖水層越厚，颱風攪動海水時底下越不容易變冷，越有利增強；常用約 50 kJ/cm²（黃色以上）當門檻 &nbsp;·&nbsp; 黑色＝低於 26 °C 的海水或陸地 &nbsp;·&nbsp; 圓點＝JTWC 目前位置，實線＝目前為止的路徑，虛線＝JTWC 預報（每 24 小時一點）',
     'sub.steer':        '駛流場',
+    'sub.t850':         '850 hPa',
     'panel.steer':      '駛流場（500 hPa）',
-    'note.steer':       'AIFS-single（ECMWF 的 AI 模式）的 500 hPa 流線、風速（底色）與高度（灰線，每 30 gpm 一條） &nbsp;·&nbsp; 紅線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 深藍線與圓點＝AIFS-single 路徑與颱風在該時刻的位置 &nbsp;·&nbsp; 分頁＝預報時數',
-    'note.steer.env':   'AIFS-single（ECMWF 的 AI 模式）的 500 hPa 流線、風速（底色）與高度（灰線，每 30 gpm 一條） &nbsp;·&nbsp; 紅線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 分頁＝預報時數',
+    'note.steer':       'AIFS-single（ECMWF 的 AI 模式）。底色＝500 hPa 高度，每 6 dam（60 公尺）一色，紅色高、藍紫色低 &nbsp;·&nbsp; 白色粗線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 風標＝500 hPa 的風，大致就是帶著颱風走的氣流 &nbsp;·&nbsp; 黑色細線與 H、L＝海平面氣壓（hPa） &nbsp;·&nbsp; 深藍線與圓點＝AIFS-single 路徑與颱風在該時刻的位置 &nbsp;·&nbsp; 分頁＝預報時數',
+    'note.steer.env':   'AIFS-single（ECMWF 的 AI 模式）。底色＝500 hPa 高度，每 6 dam（60 公尺）一色，紅色高、藍紫色低 &nbsp;·&nbsp; 白色粗線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 風標＝500 hPa 的風，大致就是帶著颱風走的氣流 &nbsp;·&nbsp; 黑色細線與 H、L＝海平面氣壓（hPa） &nbsp;·&nbsp; 分頁＝預報時數',
+    'panel.t850':       '低層氣溫與風場（850 hPa）',
+    'note.t850':        'AIFS-single，大約在海面上 1.5 公里。底色＝氣溫，每 1 度一色；白線每 2°C 一條，暗紅線＝0°C &nbsp;·&nbsp; 等溫線密集的地方是鋒面；乾冷空氣碰到颱風，颱風會減弱或開始變性為溫帶氣旋 &nbsp;·&nbsp; 風標＝850 hPa 的風：颱風南側的強西南風會送來水氣，離中心很遠的地方也可能下大雨 &nbsp;·&nbsp; H、L＝地面高低壓中心 &nbsp;·&nbsp; 灰色＝地形比 850 hPa 還高的地方 &nbsp;·&nbsp; 深藍線與圓點＝AIFS-single 路徑與颱風在該時刻的位置 &nbsp;·&nbsp; 分頁＝預報時數',
+    'note.t850.env':    'AIFS-single，大約在海面上 1.5 公里。底色＝氣溫，每 1 度一色；白線每 2°C 一條，暗紅線＝0°C &nbsp;·&nbsp; 等溫線密集的地方是鋒面；乾冷空氣碰到颱風，颱風會減弱或開始變性為溫帶氣旋 &nbsp;·&nbsp; 風標＝850 hPa 的風：颱風南側的強西南風會送來水氣，離中心很遠的地方也可能下大雨 &nbsp;·&nbsp; H、L＝地面高低壓中心 &nbsp;·&nbsp; 灰色＝地形比 850 hPa 還高的地方 &nbsp;·&nbsp; 分頁＝預報時數',
     'score.m.track': '路徑誤差',
     'score.more':     '其他指標：沿路徑、跨路徑與強度',
     'score.m.at': '沿路徑',
@@ -6033,7 +6100,7 @@ const I18N = {
     'about.kicker':     '說明',
     'about.title':      '如何閱讀本站',
     'about.intro':      '彙整 AI 與物理模式對西北太平洋熱帶氣旋的系集預報，每 10–15 分鐘以統一樣式重畫，並與 JTWC、日本氣象廳、中央氣象署的官方預報並列。上方的模式選單可以一次把所有圖切到同一個模式。',
-    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、駛流場）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與每一年颱風季的成績。</li>',
+    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、500 與 850 hPa 高空圖）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與每一年颱風季的成績。</li>',
     'about.prob':       '本站的「機率」是系集成員中有多少比例這樣預報，代表模式之間的一致程度，不是官方的機率預報；決定報（AIFS-single、ECMWF HRES、AIGFS、GFS）只是其中一種可能情境。',
     'about.scale':      '強度分級',
     'about.reading':    '圖面說明',
@@ -7097,9 +7164,13 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
         c.setAttribute('aria-pressed', c === card ? 'true' : 'false');
     });
     const toBox = () => box.scrollIntoView({behavior: reduced() ? 'auto' : 'smooth', block: 'start'});
+    // 看單一颱風時把下面的整季校驗收起來，回到清單再打開；自己開合過就不動它
+    const season = view.querySelector('#sec-season');
+    const foldSeason = open => { if (season && !season.dataset.user) season.open = open; };
     function close() {
         openId = null;
         box.hidden = true;
+        foldSeason(true);
         mark(null);
         delete view.dataset.title;
         updateTitle();
@@ -7112,6 +7183,7 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
         view.dataset.title = `${card.querySelector('.arch-name').textContent} (${tid})`;
         updateTitle();
         box.hidden = false;
+        foldSeason(false);
         box.querySelector('.arch-title').textContent = card.querySelector('.arch-name').textContent + ' · ' + tid;
         try {
             // 成績單與趨勢圖不需要地圖：先放上去，地圖函式庫載不到也看得到
@@ -7335,8 +7407,30 @@ document.addEventListener('click', e => {
 });
 // 展開／收合「背景與校驗」後，區塊位置變了，段落導覽重新標示
 document.addEventListener('toggle', e => {
-    if (e.target.classList && (e.target.classList.contains('sec-group') || e.target.classList.contains('env-tile'))) { refreshSubnavs(); scrollSpy(); updateIndicators(); }
+    if (e.target.matches && e.target.matches('.sec-group, .env-tile, .fold, .fold-panel, .fold-sec')) { refreshSubnavs(); scrollSpy(); updateIndicators(); }
 }, true);
+// 說明頁的次要區塊在手機上預設收合
+if (matchMedia('(max-width: 700px)').matches) $$('details[data-fold-phone]').forEach(d => { d.open = false; });
+// 使用者自己開合過的區塊：有新資料自動重新整理後恢復原狀，捲動位置才對得上
+const FOLDS = '.env-tile, .fold, .fold-panel, .fold-sec';
+const foldKey = d => {
+    const v = d.closest('.view'), k = d.id || (d.querySelector('summary [data-i18n]') || {dataset: {}}).dataset.i18n;
+    return v && k && !d.closest('.lazy-frag, .arch-score') ? v.dataset.view + '|' + k : null;
+};
+document.addEventListener('click', e => {
+    const s = e.target.closest('summary'), d = s && s.parentElement;
+    if (d && d.matches(FOLDS)) d.dataset.user = '1';
+});
+function saveFolds() {
+    const st = {};
+    $$(FOLDS).forEach(d => { const k = d.dataset.user && foldKey(d); if (k) st[k] = d.open; });
+    try { sessionStorage.setItem('folds', JSON.stringify(st)); } catch (e) {}
+}
+(() => {
+    let st = null;
+    try { st = JSON.parse(sessionStorage.getItem('folds')); sessionStorage.removeItem('folds'); } catch (e) {}
+    if (st) $$(FOLDS).forEach(d => { const k = foldKey(d); if (k && k in st) { d.open = st[k]; d.dataset.user = '1'; } });
+})();
 document.addEventListener('error', e => { if (e.target && e.target.tagName === 'IMG') refreshSubnavs(); }, true);
 
 // ── 捲動：頁首進度條、段落導覽 ──────────────────────────────────────
@@ -8399,6 +8493,7 @@ function tickClock() {
 let statusFails = 0, checking = false;
 function reloadPage() {
     try { sessionStorage.setItem('scroll:' + location.hash, String(scrollY)); } catch (e) {}
+    saveFolds();
     location.reload();
 }
 async function checkUpdate() {

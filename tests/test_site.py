@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import ast
 import glob
 import json
 import os
@@ -28,7 +29,7 @@ os.chdir(ROOT)
 import forecast as f  # noqa: E402
 import generate_forecast_website as g  # noqa: E402
 
-PANE_NOW = ['sat', 'ohc', 'shear', 'steer', 'jtwc', 'official', 'cities', 'tw']
+PANE_NOW = ['sat', 'ohc', 'shear', 'steer', 't850', 'jtwc', 'official', 'cities', 'tw']
 PANE_STRIKE = ['radii', 'strike', 'strikex', 'mine']
 PANE_TRACK = ['cmp', 'maps120', 'maps', 'anim', 'tmap', 'trend']
 
@@ -150,6 +151,7 @@ def rebuild_from_docs(src_docs: str, out_docs: str) -> list[dict]:
                                                              ('120 h+', 'Strike_120_endh.png'), ('34 kt', 'Wind34_Probability.png'))],
             'ohc_path': os.path.join(D, 'WP_OHC.png'), 'shear_path': os.path.join(D, f'{tid}_Shear.png'), 'ohc_track_path': os.path.join(D, f'{tid}_OHC_Track.png'),
             'steering_maps': [(f"+{int(re.search(r'_(\d+)h', p).group(1))} h", p) for p in sorted(glob.glob(os.path.join(D, 'WP_Steering_*h.png')))],
+            't850_maps': [(f"+{int(re.search(r'_(\d+)h', p).group(1))} h", p) for p in sorted(glob.glob(os.path.join(D, 'WP_T850_*h.png')))],
             'satellite_maps': [('Enhanced IR', os.path.join(D, f'satellite_frames_{tid}_IR')),
                                ('Grayscale IR', os.path.join(D, f'satellite_frames_{tid}_Gray'))],
             'tracks_json': os.path.join(D, f'{tid}_Tracks.json'),
@@ -249,8 +251,30 @@ def check_phone_charts(docs: str) -> list[str]:
     return problems
 
 
+def check_fonts() -> list[str]:
+    """圖裡用到的中文字，自帶的字型都要有，否則會畫成空心方塊。字型只收常用字，新增文字時由這裡把關。"""
+    from matplotlib.ft2font import FT2Font
+    src = open(os.path.join(ROOT, 'forecast.py'), encoding='utf-8').read()
+    # 只看畫圖的程式碼裡的字串：註解、docstring 與 print 的內容不會畫進圖裡
+    text = set()
+    tree = ast.parse(src)
+    skip = {id(sub) for n in ast.walk(tree) if (isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'print')
+            or (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)) for sub in ast.walk(n)}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip:
+            text |= set(n.value)
+    text = {c for c in text if ord(c) >= 0x2E80}
+    problems = []
+    for fn in ('NotoSansTC-Regular.ttf', 'NotoSansTC-Bold.ttf'):
+        have = set(FT2Font(os.path.join(ROOT, 'fonts', fn)).get_charmap())
+        miss = sorted(c for c in text if ord(c) not in have)
+        if miss:
+            problems.append(f'{fn} 缺 {"".join(miss)}')
+    return problems
+
+
 def main() -> int:
-    bad = []
+    bad = [f'[字型] {p}' for p in check_fonts()]
     if g.CHANGELOG[0][0] != g.SITE_VERSION:                     # 改版號時記得補更新內容
         bad.append(f'更新內容最新一版 {g.CHANGELOG[0][0]} 與 SITE_VERSION {g.SITE_VERSION} 不一致')
     with tempfile.TemporaryDirectory() as tmp:
