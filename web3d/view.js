@@ -319,7 +319,7 @@ export async function mount(host, opt = {}) {
   function setPlay(v) { playing = v; $('play').innerHTML = v ? '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5v15l12-7.5z"/></svg>'; $('play').setAttribute('aria-label', t(v ? 'pause' : 'play')); }
   const press = (box, k, v) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === v));
   async function open(m, id = wanted) {
-    if (none()) { root.querySelectorAll('.side,.dock,#modes').forEach(e => { e.hidden = true; }); words(); return; }      // 有颱風但即時資料都沒有：只留一句說明，不放範例
+    if (none()) { pause(); root.querySelectorAll('.side,.dock,#modes,#lede,#cv').forEach(e => { e.hidden = true; }); words(); return; }      // 有颱風但即時資料都沒有：只留一句說明，不放範例
     if (!choices(m).length) m = MODES.find(x => choices(x).length);      // 現行颱風還沒有這項資料：改開有資料的畫面
     const my = ++ticket, list = choices(m); if (!list.some(c => c.id === id)) id = list[0].id;
     setPlay(false); $('msg').textContent = t('load'); press($('modes'), 'mode', m); press($('picks'), 'id', id);
@@ -407,7 +407,8 @@ export async function mount(host, opt = {}) {
     const ms = now - last; draw(now);
     if (++frames > 60 && dpr > 1 && !playing) { slow = slow * .95 + ms * .05; if (slow > 34 && frames > 150) { dpr = Math.max(1, dpr - .5); uDpr.value = dpr; renderer.setPixelRatio(dpr); size(); frames = slow = 0; } }   // 跑不動就降解析度
   }
-  const resume = () => { if (!raf) { size(); last = performance.now(); frames = slow = 0; raf = requestAnimationFrame(loop); } };
+  const resume = () => { if (!raf && !cv.hidden) {      // 畫布藏起來時不能再畫，換頁會卡住
+    size(); last = performance.now(); frames = slow = 0; raf = requestAnimationFrame(loop); } };
   const pause = () => { cancelAnimationFrame(raf); raf = 0; setPlay(false); };
   words(); size(); camera.position.setFromSpherical(new THREE.Spherical(dist(0, 0), still ? VIEWS.oblique[1] : .05, still ? VIEWS.oblique[0] : 0)).add(ctl.target);
   get('map.json').then(r => r.json()).then(drawMap).catch(e => console.warn('[3D] map', e));
