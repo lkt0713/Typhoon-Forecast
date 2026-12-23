@@ -125,6 +125,8 @@ const I18N = {
     'sec.models.kicker':'Sources',
     'sec.models':       'Forecast models',
     'models.on':        'Output in this run',
+    'models.off':       'No output in this run',
+    'models.stormonly': 'Runs only when a storm is active',
     'tile.open':        'Open full forecast →',
     'genesis.teaser':   'Where might the next storm form? Explore ensemble genesis signals from {n} models.',
     'genesis.open':     'Explore outlook →',
@@ -189,14 +191,15 @@ const I18N = {
     'season.gen.formed': 'First JTWC fix',
     'season.gen.lead':  'Earliest signal',
     'season.gen.lead.sub': 'days ahead · share · run',
-    'season.gen.fa':    'False alarms: {fa} of {total} signals with at least 20% of members had no storm form within 500 km and 3 days.',
+    'season.gen.fa':    'False alarms: {fa} of {total} systems predicted by the 1000-member ensemble had no storm form within 500 km and 3 days (signals with at least 20% of members; {sig} signals, counting repeated runs of the same system once).',
+    'season.gen.before': '{n} storms formed before these signals were first recorded ({d}), so they cannot be compared.',
     'sub.ibias':        'Bias-corrected',
     'panel.ibias':      'Bias-corrected intensity',
     'ibias.y':          'Max sustained wind (kt) · 0–120 h',
     'ibias.raw':        'Ensemble mean',
     'ibias.corr':       'Bias-corrected',
-    'ibias.biasline':   'This model\'s mean intensity bias this season (all storms, homogeneous sample; + too strong):',
-    'note.ibias':       'Solid line = this model\'s ensemble-mean maximum wind &nbsp;·&nbsp; Dashed = the same curve with the model\'s mean intensity bias from this season\'s verification removed (all storms, homogeneous sample; the bias at each lead is interpolated, and scaled down toward 0 h) &nbsp;·&nbsp; Red = the JTWC official forecast &nbsp;·&nbsp; A simple first-order correction: it fixes the systematic weak bias of coarse models, not their timing or structure errors, and the sample is still small early in the season',
+    'ibias.biasline':   'This model\'s mean intensity bias so far (all archived storms, homogeneous sample; + too strong):',
+    'note.ibias':       'Solid line = this model\'s ensemble-mean maximum wind &nbsp;·&nbsp; Dashed = the same curve with the model\'s mean intensity bias removed (from every archived storm, homogeneous sample; the bias at each lead is interpolated, and scaled down toward 0 h) &nbsp;·&nbsp; Red = the JTWC official forecast &nbsp;·&nbsp; A simple first-order correction: it fixes the systematic weak bias of coarse models, not their timing or structure errors, and the sample is still small',
     'sub.tw':           'Taiwan',
     'panel.tw':         'Taiwan by county · when the center may pass nearby',
     'tw.col.county':    'County',
@@ -232,8 +235,9 @@ const I18N = {
     'mine.col.wind':    'Wind then',
     'note.mine':        'Computed in your browser from every ensemble member\'s track, nothing is sent anywhere &nbsp;·&nbsp; Chance = share of members whose center passes within 110 km (the same 1° rule as the strike maps) &nbsp;·&nbsp; Closest approach and timing are medians over all members; wind is the median member intensity at that moment &nbsp;·&nbsp; This is the chance of the center coming near, not of damaging winds: a Cat 3 passing 100 km away is still dangerous, and model intensities run weak',
     'dl.label':         'Download:',
-    'season.title':     'Season so far',
-    'season.note':      'Every verified forecast this season, all storms together, scored against the JTWC warning positions; {n} storms so far.',
+    'season.title':     '{y} season',
+    'season.titles':    'Season by season',
+    'season.note':      'Every verified forecast of the {y} season, all storms together, scored against the JTWC warning positions. Storms: {n}.',
     'season.chart.y':   '72 h mean track error (km), homogeneous sample, by storm',
     'season.table':     'All storms · error by lead time',
     'sum.verif':        'See Verification →',
@@ -361,7 +365,7 @@ const I18N = {
     'about.kicker':     'About',
     'about.title':      'How to read this site',
     'about.intro':      'AI and physics-based ensemble forecasts for Western Pacific tropical cyclones, redrawn in one style every 10–15 minutes beside the official forecasts from JTWC, JMA (Japan) and CWA (Taiwan). One model menu switches every chart to the same model.',
-    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, steering flow), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and season-to-date scores.</li>',
+    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, steering flow), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li>',
     'about.prob':       'Probabilities on this site are the share of ensemble members that forecast an outcome — a measure of how much the models agree, not an official forecast probability. A deterministic run (AIFS-single, ECMWF HRES, AIGFS, GFS) is a single possible scenario.',
     'about.scale':      'Intensity categories',
     'about.reading':    'Reading the maps',
@@ -384,7 +388,7 @@ const I18N = {
     'footer.link6':     '🌊 Copernicus Marine (CMEMS)',
     'footer.link7':     '🌊 HYCOM',
     'footer.link8':     '🛰️ Himawari-9 (NOAA Open Data)',
-    'footer.copy':      "© 2026 Pillar's Weather Site · Made by Pillar · Not for operational use",
+    'footer.copy':      "© {y} Pillar's Weather Site · Made by Pillar · Not for operational use",
     'lb.close':         'Close',
     'img.broken':       'Image unavailable',
     'rel.now':          'just now',
@@ -447,6 +451,8 @@ const I18N = {
     'sec.models.kicker':'資料來源',
     'sec.models':       '預報模式',
     'models.on':        '本次有產出',
+    'models.off':       '本次沒有產出',
+    'models.stormonly': '只在有颱風時執行',
     'tile.open':        '查看完整預報 →',
     'genesis.teaser':   '下一個颱風可能在哪裡生成？查看 {n} 個模式的系集生成訊號。',
     'genesis.open':     '查看生成潛勢 →',
@@ -511,14 +517,15 @@ const I18N = {
     'season.gen.formed': 'JTWC 首次定位',
     'season.gen.lead':  '最早訊號',
     'season.gen.lead.sub': '提前天數・成員比例・起報',
-    'season.gen.fa':    '假警報：{total} 個成員比例 20% 以上的訊號中，有 {fa} 個在 500 公里、3 天內沒有颱風生成。',
+    'season.gen.fa':    '假警報：1000 成員系集預測會生成的 {total} 個系統中，有 {fa} 個在 500 公里、3 天內沒有颱風生成（成員比例 20% 以上的訊號共 {sig} 個，連續幾報指同一個系統只算一次）。',
+    'season.gen.before': '有 {n} 顆颱風在開始記錄訊號（{d}）之前就生成，無法對照。',
     'sub.ibias':        '偏差修正',
     'panel.ibias':      '偏差修正後的強度',
     'ibias.y':          '最大持續風速（kt）・0–120 小時',
     'ibias.raw':        '系集平均',
     'ibias.corr':       '偏差修正',
-    'ibias.biasline':   '這個模式本季的平均強度偏差（所有颱風同質樣本；＋＝預報太強）：',
-    'note.ibias':       '實線＝這個模式的系集平均最大風速 &nbsp;·&nbsp; 虛線＝同一條線扣掉本季校驗得到的平均強度偏差（所有颱風同質樣本；各時數間線性內插、越接近 0 小時修正越小） &nbsp;·&nbsp; 紅色＝JTWC 官方預報 &nbsp;·&nbsp; 這只是一階修正：補的是粗解析度模式系統性偏弱，不是時間或結構的誤差，而且季初樣本仍少',
+    'ibias.biasline':   '這個模式到目前為止的平均強度偏差（所有存檔颱風的同質樣本；＋＝預報太強）：',
+    'note.ibias':       '實線＝這個模式的系集平均最大風速 &nbsp;·&nbsp; 虛線＝同一條線扣掉歷來校驗得到的平均強度偏差（所有存檔颱風的同質樣本；各時數間線性內插、越接近 0 小時修正越小） &nbsp;·&nbsp; 紅色＝JTWC 官方預報 &nbsp;·&nbsp; 這只是一階修正：補的是粗解析度模式系統性偏弱，不是時間或結構的誤差，而且樣本仍少',
     'sub.tw':           '臺灣',
     'panel.tw':         '臺灣各縣市・中心可能經過附近的時間',
     'tw.col.county':    '縣市',
@@ -554,8 +561,9 @@ const I18N = {
     'mine.col.wind':    '當時風速',
     'note.mine':        '全部在你的瀏覽器裡用每個系集成員的路徑算，位置不會送出 &nbsp;·&nbsp; 機率＝中心經過 110 公里內的成員比例（與侵襲機率圖相同的 1° 規則） &nbsp;·&nbsp; 最近距離與時間是所有成員的中位數；風速是那一刻成員強度的中位數 &nbsp;·&nbsp; 這是中心接近的機率，不是災害風的機率：三級颱風從 100 公里外經過仍然危險，而且模式強度偏弱',
     'dl.label':         '下載：',
-    'season.title':     '本季至今',
-    'season.note':      '本季所有颱風的校驗合計，以 JTWC 警報位置為實況；目前 {n} 顆颱風。',
+    'season.title':     '{y} 年颱風季',
+    'season.titles':    '歷年颱風季',
+    'season.note':      '{y} 年所有颱風的校驗合計，以 JTWC 警報位置為實況；共 {n} 顆颱風。',
     'season.chart.y':   '各颱風 72 小時平均路徑誤差（公里，同質樣本）',
     'season.table':     '所有颱風・各時數誤差',
     'sum.verif':        '看校驗 →',
@@ -683,7 +691,7 @@ const I18N = {
     'about.kicker':     '說明',
     'about.title':      '如何閱讀本站',
     'about.intro':      '彙整 AI 與物理模式對西北太平洋熱帶氣旋的系集預報，每 10–15 分鐘以統一樣式重畫，並與 JTWC、日本氣象廳、中央氣象署的官方預報並列。上方的模式選單可以一次把所有圖切到同一個模式。',
-    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、駛流場）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與本季至今的成績。</li>',
+    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、駛流場）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與每一年颱風季的成績。</li>',
     'about.prob':       '本站的「機率」是系集成員中有多少比例這樣預報，代表模式之間的一致程度，不是官方的機率預報；決定報（AIFS-single、ECMWF HRES、AIGFS、GFS）只是其中一種可能情境。',
     'about.scale':      '強度分級',
     'about.reading':    '圖面說明',
@@ -706,7 +714,7 @@ const I18N = {
     'footer.link6':     '🌊 哥白尼海洋服務（CMEMS）',
     'footer.link7':     '🌊 HYCOM 海洋模式',
     'footer.link8':     '🛰️ 向日葵 9 號（NOAA 開放資料）',
-    'footer.copy':      '© 2026 Pillar 氣象網 · Made by Pillar · 僅供參考，請勿作為作業依據',
+    'footer.copy':      '© {y} Pillar 氣象網 · Made by Pillar · 僅供參考，請勿作為作業依據',
     'lb.close':         '關閉',
     'img.broken':       '圖片暫時無法載入',
     'rel.now':          '剛剛',
@@ -958,9 +966,22 @@ let navToken = 0;
 
 function viewFor(route) { return $$('.view').find(v => v.dataset.view === route) || null; }
 
+// 歷史頁裡打開的颱風也在網址上：#/archive/WP302026，可以分享、重新整理、按上一頁
+let archSync = null;                    // 歷史頁的腳本填：依網址打開或收起颱風
+function archiveId() {
+    const m = location.hash.match(/^#\/?archive\/([A-Z]{2}\d{6})$/);
+    return m && $(`.arch-card[data-arch="${m[1]}"]`) ? m[1] : null;
+}
+
 function parseHash() {
+    // 颱風結束後颱風頁就沒了：以前分享的 #/storm/WP… 連結轉到它的歷史存檔
+    const old = location.hash.match(/^#\/?storm\/([A-Z]{2}\d{6})$/);
+    if (old && !ROUTES.includes('storm/' + old[1]) && $(`.arch-card[data-arch="${old[1]}"]`))
+        history.replaceState(null, '', '#/archive/' + old[1]);
+    if (archiveId()) return 'archive';
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     if (ROUTES.includes(h)) return h;
+    if (h.startsWith('archive/') && ROUTES.includes('archive')) return 'archive';      // 沒有這顆颱風：至少到歷史頁
     if (h === 'storm') return ROUTES.find(r => r.startsWith('storm/')) || 'overview';
     return 'overview';
 }
@@ -1022,15 +1043,20 @@ function updateNav() {
 
 function onViewShown(view) {
     requestAnimationFrame(() => { updateIndicators(); syncHeaderH(); });
-    loadFrags(view, b => !b.closest('.tab-pane'));
+    loadFrags(view, b => !b.closest('.tab-pane') && !b.closest('.model-panel[style*="none"]'));
     refreshSubnavs();
     scrollSpy();
     Hero.setActive(view.dataset.view === 'overview' && !Globe.ready);
     Globe.route(view.dataset.view);
     updateWords();
+    if (view.dataset.view === 'archive' && archSync) archSync();
 }
 
-window.addEventListener('hashchange', () => show(parseHash(), false));
+window.addEventListener('hashchange', () => {
+    const route = parseHash(), same = route === currentRoute;
+    show(route, false);                                  // 換頁時由 onViewShown 同步
+    if (same && route === 'archive' && archSync) archSync();
+});
 
 // ── 滑動指示塊（頂部導覽列與模式分頁共用）─────────────────────────
 function placeIndicator(ind, target) {
@@ -1098,7 +1124,7 @@ function switchModelTab(trackId, model) {
         // A panel whose image already failed to load stays hidden even if selected —
         // otherwise switching tabs away and back would silently un-hide the broken image.
         el.style.display = (isActive && el.dataset.broken !== 'true') ? '' : 'none';
-        if (isActive && el.classList.contains('tab-pane')) loadFrags(el);
+        if (isActive) loadFrags(el);
         if (isActive && wasHidden && !reduced()) {
             el.classList.remove('swap-in'); void el.offsetWidth; el.classList.add('swap-in');
         }
@@ -1703,8 +1729,26 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
         slider.value = slider.max;
         draw(fit);
     }
-    async function open(tid, card) {
-        view.querySelectorAll('.arch-card').forEach(c => c.classList.toggle('active', c === card));
+    let openId = null;
+    const mark = card => view.querySelectorAll('.arch-card').forEach(c => {
+        c.classList.toggle('active', c === card);
+        c.setAttribute('aria-pressed', c === card ? 'true' : 'false');
+    });
+    const toBox = () => box.scrollIntoView({behavior: reduced() ? 'auto' : 'smooth', block: 'start'});
+    function close() {
+        openId = null;
+        box.hidden = true;
+        mark(null);
+        delete view.dataset.title;
+        updateTitle();
+    }
+    // keepY：重新整理後回到原本的捲動位置，不跳到颱風的開頭
+    async function open(tid, card, keepY = null) {
+        if (openId === tid) { toBox(); return; }
+        openId = tid;
+        mark(card);
+        view.dataset.title = `${card.querySelector('.arch-name').textContent} (${tid})`;
+        updateTitle();
         box.hidden = false;
         box.querySelector('.arch-title').textContent = card.querySelector('.arch-name').textContent + ' · ' + tid;
         try {
@@ -1713,6 +1757,7 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
                 fetch(`archive/${tid}_score.html`).then(r => r.ok ? r.text() : '').catch(() => ''),
                 fetch(`archive/${tid}_trend.html`).then(r => r.ok ? r.text() : '').catch(() => ''),
                 fetch(`archive/${tid}_showdown.html`).then(r => r.ok ? r.text() : '').catch(() => '')]);
+            if (openId !== tid) return;                 // 等的時候已經點了別顆
             showdownEl.innerHTML = sdHtml;
             i18nIn(showdownEl);
             scoreEl.innerHTML = html;
@@ -1723,8 +1768,9 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
             const tb = trendEl.querySelector('.model-tab-btn[data-model="WN3-C"]');
             if (tb) switchModelTab(tb.dataset.track, 'WN3-C');
             requestAnimationFrame(updateIndicators);
-            box.scrollIntoView({behavior: reduced() ? 'auto' : 'smooth', block: 'start'});
+            if (keepY === null) toBox();
             const [lib, d] = await Promise.all([loadLeaflet(), fetch(`archive/${tid}.json`).then(r => r.json())]);
+            if (openId !== tid) return;
             L = lib; data = d;
             if (!map) {
                 map = L.map(mapEl, {preferCanvas: true}).setView([20, 130], 4);
@@ -1739,9 +1785,19 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
             models.forEach(m => sel.add(new Option(`${m}（${Object.keys(data.fcst[m]).length}）`, m)));
             sel.value = PREFER.find(m => data.fcst[m]) || models[0];
             setModel(true);
-            requestAnimationFrame(() => { map.invalidateSize(); updateIndicators(); });
+            requestAnimationFrame(() => {
+                map.invalidateSize(); updateIndicators();
+            });
+            if (keepY !== null) {                        // 上面的成績單圖載好、頁面高度回到原樣才捲
+                const imgs = $$('img', showdownEl);
+                imgs.forEach(i => { i.loading = 'eager'; });
+                await Promise.race([Promise.all(imgs.map(i => i.decode().catch(() => null))),
+                                    new Promise(r => setTimeout(r, 2000))]);
+                if (openId === tid) window.scrollTo({top: +keepY, behavior: 'instant'});
+            }
         } catch (e) {
-            mapEl.textContent = 'Archive failed to load';
+            if (openId === tid) openId = null;           // 再點一次會重試
+            if (!map) mapEl.textContent = 'Archive failed to load';
             console.log('[archive]', e);
         }
     }
@@ -1749,7 +1805,21 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
     sel.onchange = () => setModel(false);
     slider.oninput = () => draw(false);
     allBox.onchange = () => draw(false);
-    view.addEventListener('click', e => { const c = e.target.closest('.arch-card'); if (c) open(c.dataset.arch, c); });
+    view.addEventListener('click', e => {
+        const c = e.target.closest('.arch-card');
+        if (!c) return;
+        const to = '#/archive/' + c.dataset.arch;
+        if (location.hash === to) archSync(); else location.hash = to;
+    });
+    let first = true;
+    archSync = () => {
+        let y = null;
+        if (first) { try { y = sessionStorage.getItem('scroll:' + location.hash); } catch (e) {} }
+        first = false;
+        const tid = archiveId();
+        if (tid) open(tid, view.querySelector(`.arch-card[data-arch="${tid}"]`), y);
+        else if (openId) { close(); window.scrollTo({top: 0, behavior: 'instant'}); }
+    };
 })();
 
 const revealIO = ('IntersectionObserver' in window) ? new IntersectionObserver(entries => {
@@ -1759,7 +1829,8 @@ const revealIO = ('IntersectionObserver' in window) ? new IntersectionObserver(e
         revealIO.unobserve(e.target);
         onReveal(e.target);
     }
-}, { threshold: 0.12, rootMargin: '0px 0px -5% 0px' }) : null;
+// 門檻用 0 不用比例：很高的面板（歷史頁的颱風季在手機上有好幾個螢幕高）永遠露不出 12%，會整塊空白
+}, { threshold: 0, rootMargin: '0px 0px -10% 0px' }) : null;
 
 function onReveal(el) {
     const scope = [el, ...$$('*', el)];
