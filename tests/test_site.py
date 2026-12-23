@@ -214,16 +214,21 @@ def check_genesis_signal() -> list[str]:
     import json
     import pandas as pd
     problems = []
-    def tr(tid, s, pts):
-        return [dict(track_id=tid, sample=s, lat=a, lon=o, lead_time_hours=6 * i) for i, (a, o) in enumerate(pts)]
+    def tr(tid, s, pts, kt=40, t0=0):
+        return [dict(track_id=tid, sample=s, lat=a, lon=o, lead_time_hours=t0 + 6 * i, wind=kt) for i, (a, o) in enumerate(pts)]
     wp = [(10, 140), (11, 139), (12, 138)]
     rows = (tr('7', 0, wp) + tr('8', 0, wp)                          # 同一個成員兩個系統，只算一次
             + tr('71W', 1, wp) + tr('WP962026(4)', 2, wp)            # ECMWF 自己生成的、擾動：算
             + tr('WP312026', 3, wp) + tr('28W', 4, wp)               # 已經有編號：不算
-            + tr('9', 5, wp[:2]) + tr('9', 6, [(45, 150)] * 4) + tr('9', 7, [(10, -60)] * 4))   # 太短、中緯度、大西洋：不算
+            + tr('9', 5, wp[:2]) + tr('9', 6, [(45, 150)] * 4) + tr('9', 7, [(10, -60)] * 4)   # 太短、中緯度、大西洋：不算
+            + tr('10', 8, wp, kt=33) + tr('70B', 9, [(8, 100.4), (8, 99), (8, 97), (9, 95)], kt=33)      # 沒到 34 kt：不算
+            + tr('70W', 3, [(10.5, 140.5), *wp], t0=6)               # 現行颱風的分身（同位置、晚 6 小時）：不算
+            + tr('75W', 3, [(12, 138.5), (13, 137), (14, 136)], t0=42)       # 分身跟丟後又重編號：不算
+            + tr('WP312026', 10, wp) + tr('72W', 10, [(12, 165), (12, 164), (13, 163), (13, 161)], t0=6)   # 有現行颱風，遠處另有新系統：算
+            + tr('70B', 11, [(8, 101)] * 3, kt=20) + tr('70B', 11, [(9, 92)] * 3, kt=54, t0=18))             # 走進孟加拉灣才增強：不算
     got = f.genesis_signal(pd.DataFrame(rows), 50)
-    if (got['hits'], got['n'], got['share']) != (3, 50, 6.0):
-        problems.append(f'生成訊號 {got}，應為 3/50')
+    if (got['hits'], got['n'], got['share']) != (4, 50, 8.0):
+        problems.append(f'生成訊號 {got}，應為 4/50')
     if f.genesis_signal(pd.DataFrame(), 64) != {'hits': 0, 'n': 64, 'share': 0.0}:
         problems.append('空的潛勢檔應該是 0/64')
     entries = [('WN3-C', 'a.png'), ('GENC', 'b.png')]
