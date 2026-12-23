@@ -105,6 +105,9 @@ const I18N = {
     'hero.eyebrow.quiet': 'Western Pacific · Monitoring',
     'hero.quiet.title': 'All quiet in the Western Pacific',
     'hero.quiet.sub':   'No active tropical cyclones right now. The genesis outlook shows where ensemble members hint at something forming next.',
+    'hero.quiet.some':  'No active tropical cyclones right now, but {k} of {n} models show a signal that a new one may form within 5–15 days (strongest: {top}, {p} of members).',
+    'hero.quiet.none':  'No active tropical cyclones, and none of the {n} models shows a clear signal of a new one within 5–15 days.',
+    'hero.quiet.zero':  'No active tropical cyclones, and none of the {n} models forecasts a new one within 5–15 days.',
     'hero.live.sub':    '{count} active systems · ensemble guidance from {models} models, refreshed every 10–15 minutes.',
     'hero.live.sub1':   '1 active system · ensemble guidance from {models} models, refreshed every 10–15 minutes.',
     'hero.cta.storm':   'Open forecast',
@@ -129,6 +132,12 @@ const I18N = {
     'models.stormonly': 'Runs only when a storm is active',
     'tile.open':        'Open full forecast →',
     'genesis.teaser':   'Where might the next storm form? Explore ensemble genesis signals from {n} models.',
+    'genesis.sum.some': '{k} of {n} models show a genesis signal: at least 10% of members forecast a new system. Strongest: {top}, {p}.',
+    'genesis.sum.none': 'None of the {n} models shows a clear genesis signal (10% of members or more). Highest: {top}, {p}.',
+    'genesis.sum.zero': 'No member of any of the {n} models forecasts a new system in this run.',
+    'genesis.share.note': 'Percentage on each tab = share of ensemble members in which a new system forms south of 30°N in the map area and lasts at least 12 h. Storms already being tracked are not counted. Forecast length: GEFS 5 days, ECMWF-ENS 6 or 15 days, the others 15 days.',
+    'steer.teaser':     'Which way would the large-scale flow carry a storm? 500 hPa winds and the edge of the subtropical high (the 5880 line), now to +120 h.',
+    'steer.open':       'View steering flow →',
     'genesis.open':     'Explore outlook →',
     'genesis.compare':  'Compare models',
     'genesis.compare.hint': 'Drag the divider to compare two models',
@@ -299,6 +308,7 @@ const I18N = {
     'sub.steer':        'Steering',
     'panel.steer':      'Steering Flow (500 hPa)',
     'note.steer':       'AIFS-single (ECMWF\'s AI model) 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) &nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Navy line and dot = AIFS-single track and the storm\'s position at that time &nbsp;·&nbsp; Tabs = forecast hour',
+    'note.steer.env':   'AIFS-single (ECMWF\'s AI model) 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) &nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Tabs = forecast hour',
     'score.m.track': 'Track',
     'score.more':     'More measures: along-track, cross-track and intensity',
     'score.m.at': 'Along-track',
@@ -431,6 +441,9 @@ const I18N = {
     'hero.eyebrow.quiet': '西北太平洋 · 監測中',
     'hero.quiet.title': '目前風平浪靜',
     'hero.quiet.sub':   '目前沒有活躍的熱帶氣旋。生成潛勢圖顯示各系集成員認為下一個系統可能在哪裡形成。',
+    'hero.quiet.some':  '目前沒有活躍的熱帶氣旋，但 {n} 個模式中有 {k} 個顯示未來 5～15 天可能有新系統生成（訊號最強的是 {top}，{p} 的成員）。',
+    'hero.quiet.none':  '目前沒有活躍的熱帶氣旋，{n} 個模式在未來 5～15 天也都沒有明顯的生成訊號。',
+    'hero.quiet.zero':  '目前沒有活躍的熱帶氣旋，{n} 個模式在未來 5～15 天也都沒有預測新系統生成。',
     'hero.live.sub':    '{count} 個活躍系統 · 綜合 {models} 個模式的系集預報，每 10–15 分鐘更新。',
     'hero.live.sub1':   '1 個活躍系統 · 綜合 {models} 個模式的系集預報，每 10–15 分鐘更新。',
     'hero.cta.storm':   '查看預報',
@@ -455,6 +468,12 @@ const I18N = {
     'models.stormonly': '只在有颱風時執行',
     'tile.open':        '查看完整預報 →',
     'genesis.teaser':   '下一個颱風可能在哪裡生成？查看 {n} 個模式的系集生成訊號。',
+    'genesis.sum.some': '{n} 個模式中有 {k} 個有生成訊號（至少 10% 的成員預測會有新系統）。最強的是 {top}：{p}。',
+    'genesis.sum.none': '{n} 個模式都沒有明顯的生成訊號（10% 以上的成員才算）。最高的是 {top}：{p}。',
+    'genesis.sum.zero': '這一期 {n} 個模式的所有成員都沒有預測新系統生成。',
+    'genesis.share.note': '分頁上的百分比＝預測會有新系統的成員比例：生成點在 30°N 以南、走進圖中範圍、延續至少 12 小時才算；已經在追蹤的颱風不算。預報長度：GEFS 5 天、ECMWF-ENS 6 或 15 天、其他 15 天。',
+    'steer.teaser':     '大環境的氣流會把颱風往哪裡帶？500 hPa 的風場與太平洋高壓邊緣（5880 線），從現在到 +120 小時。',
+    'steer.open':       '看駛流場 →',
     'genesis.open':     '查看生成潛勢 →',
     'genesis.compare':  '模式比較',
     'genesis.compare.hint': '拖曳分隔線比較兩個模式',
@@ -625,6 +644,7 @@ const I18N = {
     'sub.steer':        '駛流場',
     'panel.steer':      '駛流場（500 hPa）',
     'note.steer':       'AIFS-single（ECMWF 的 AI 模式）的 500 hPa 流線、風速（底色）與高度（灰線，每 30 gpm 一條） &nbsp;·&nbsp; 紅線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 深藍線與圓點＝AIFS-single 路徑與颱風在該時刻的位置 &nbsp;·&nbsp; 分頁＝預報時數',
+    'note.steer.env':   'AIFS-single（ECMWF 的 AI 模式）的 500 hPa 流線、風速（底色）與高度（灰線，每 30 gpm 一條） &nbsp;·&nbsp; 紅線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 分頁＝預報時數',
     'score.m.track': '路徑誤差',
     'score.more':     '其他指標：沿路徑、跨路徑與強度',
     'score.m.at': '沿路徑',
@@ -1050,7 +1070,27 @@ function onViewShown(view) {
     Globe.route(view.dataset.view);
     updateWords();
     if (view.dataset.view === 'archive' && archSync) archSync();
+    $$('.seg', view).forEach(seg => {
+        const on = $('.model-tab-btn.active', seg);
+        if (on && on.offsetLeft + on.offsetWidth > seg.scrollLeft + seg.clientWidth)
+            seg.scrollLeft = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2;
+    });
+    if (pendingJump) {
+        const el = document.getElementById(pendingJump);
+        pendingJump = null;
+        if (el && view.contains(el)) jumpTo(el, view);
+    }
 }
+function jumpTo(el, view) {
+    const go = () => el.scrollIntoView({ behavior: 'instant', block: 'start' });
+    const above = $$('img', view).filter(i => i.offsetParent && !i.complete && i.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    let moved = false;                  // 使用者自己捲了就不再搶
+    ['wheel', 'touchstart', 'keydown'].forEach(t => window.addEventListener(t, () => { moved = true; }, { once: true, passive: true }));
+    above.forEach(i => { i.loading = 'eager'; i.addEventListener('load', () => requestAnimationFrame(() => { if (!moved) go(); }), { once: true }); });
+    requestAnimationFrame(go);
+}
+let pendingJump = null;                 // 換頁後要捲到哪個區塊：<a href="#/genesis" data-jump="sec-…">
+document.addEventListener('click', e => { const a = e.target.closest('a[data-jump]'); if (a) pendingJump = a.dataset.jump; });
 
 window.addEventListener('hashchange', () => {
     const route = parseHash(), same = route === currentRoute;

@@ -381,8 +381,18 @@ html[lang^="zh"] .brand-text h1 { letter-spacing: .05em; }
 .teaser-img { position:relative; overflow:hidden; min-height: 220px; background: var(--surface-2); }
 .teaser-img img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; animation: kenburns 26s ease-in-out infinite alternate; }
 @keyframes kenburns { from { transform: scale(1.05) translate(0,0); } to { transform: scale(1.22) translate(-4%, 2%); } }
-.teaser-body { padding: 26px; display:flex; flex-direction:column; gap: 14px; justify-content:center; border-left: 4px solid var(--warn); }
+.teaser-body { padding: 26px; display:flex; flex-direction:column; gap: 14px; justify-content:center; }
+.has-signal .teaser-body { border-left: 4px solid var(--warn); }
 .teaser-body p { color: var(--text-2); line-height: 1.65; }
+.teaser-img.low img { object-position: 50% 88%; }
+.teaser-tag { position: absolute; left: 14px; bottom: 12px; padding: 4px 10px; border-radius: 999px; font-size: .74em; font-weight: 700; color: #0B1724; background: rgba(255,255,255,.88); }
+/* 生成訊號：分頁與標籤上的成員比例；10% 以上的用實心色塊標出來 */
+.g-share { margin-left: 7px; font-size: .84em; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.g-share.strong { padding: 1px 7px; border-radius: 999px; background: var(--warn); color: #0B1724; }
+.gen-summary { margin: 0 0 16px; padding: 16px 20px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); }
+.gen-summary.has-signal { border-left: 4px solid var(--warn); }
+.gen-sum-main { font-weight: 650; line-height: 1.6; }
+.genesis-legend .map-note { color: var(--text-2); }
 .mini-chips { display:flex; flex-wrap:wrap; gap:6px; }
 .mini-chip { font-size: .74em; font-weight: 750; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border:1px solid var(--border); color: var(--text-2); }
 
@@ -580,6 +590,22 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
 .run-picks { display:flex; flex-wrap:wrap; gap: 6px; margin-bottom: 12px; }
 .run-btn { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; font-size: .8em; font-weight: 600; cursor: pointer; transition: all .2s; }
 .run-btn:hover { color: var(--text); border-color: var(--text); }
+.score-table .eta i { font-style: normal; }
+.score-table th .u-n { display: none; }
+/* 手機：五個時數一次放得下，不用左右捲。小字拆成兩行；與欄標題相同的樣本數不重複寫 */
+@media (max-width: 600px) {
+    .score-wrap { overflow-x: visible; background: none; }
+    .score-table { table-layout: fixed; border-spacing: 2px; font-size: .8em; }
+    .score-table th, .score-table td { padding: 5px 1px; }
+    .score-table th:first-child { width: 25%; }
+    .score-table td.c-name { white-space: normal; line-height: 1.25; padding-right: 4px; }
+    .score-table tr.grp td { white-space: normal; padding-top: 12px; }
+    .score-table tr.grp small { display: block; margin: 2px 0 0; line-height: 1.45; }
+    .score-table .eta i, .score-table .c-n.std, .score-table th .u { display: none; }
+    .score-table .c-n, .score-table .c-x, .score-table th .u-n { display: block; }
+    .score-table th .u:only-child { display: block; }
+}
+@media (max-width: 345px) { .score-table { font-size: .72em; } }
 .run-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
 .off-table td.c-off { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .score-more { margin: 28px 0 10px; font-size: 1em; font-weight: 750; }
@@ -817,7 +843,7 @@ footer { border-top: 1px solid var(--border); padding-top: 32px; margin-top: 12p
     .storm-hero { grid-template-columns: 1fr; padding: 28px 24px; }
     .storm-hero .gauge { max-width: 240px; }
     .genesis-teaser { grid-template-columns: 1fr; }
-    .teaser-body { border-left: 0; border-top: 4px solid var(--warn); }
+    .has-signal .teaser-body { border-left: 0; border-top: 4px solid var(--warn); }
     .hero-inner { padding: 56px 20px 130px; }
 }
 @media (max-width: 600px) {
@@ -1314,7 +1340,7 @@ html[lang^="zh"] .panel-header { letter-spacing: .03em; }
 .genesis-teaser { border-radius: 30px; }
 .genesis-teaser:hover { border-color: var(--glass-line); box-shadow: var(--glass-spec), var(--shadow-lg); }
 .teaser-img { border-radius: 22px; margin: 8px; min-height: 240px; }
-.teaser-body { border-left: 0; padding: 28px 30px; }
+.teaser-body, .has-signal .teaser-body { border-left: 0; padding: 28px 30px; }
 .mini-chip { border-radius: 999px; }
 .model-grid { gap: 12px; }
 @media (min-width: 900px) { .model-grid { grid-template-columns: repeat(3, 1fr); } }
