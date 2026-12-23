@@ -3181,6 +3181,41 @@ def _steer_tracks(storms: list) -> tuple:
     return (cycle.to_pydatetime() if cycle is not None else None), tracks
 
 
+def update_view3d(storms: list) -> None:
+    """更新「3D Beta」頁的即時資料（docs/3d/，見 view3d.py）：最新一期三層風場，現行颱風的系集成員路徑與雲頂高度。"""
+    import view3d
+    cycle, det = _steer_tracks(storms)
+    items = []
+    for head in _storm_heads(storms):
+        tid = head['track_id']
+        jt = (head.get('current_info') or {}).get('jtwc') or {}
+        obs = []
+        path = os.path.join(VERIF_DIR, 'obs', f'{tid}.csv')
+        if os.path.exists(path):
+            o = pd.read_csv(path)
+            for t, la, lo, w in zip(o['time'], o['lat'], o['lon'], o.get('wind', pd.Series(np.nan, index=o.index))):
+                obs.append([pd.Timestamp(t).to_pydatetime(), round(float(la), 2), round(float(lo) % 360, 2),
+                            None if pd.isna(w) else int(round(float(w)))])
+            obs.sort(key=lambda r: r[0])
+        # 雲頂畫面的中心：JTWC 定位，最後一筆定位之後用 JTWC 預報位置接上
+        fixes, off = list(obs), _jtwc_official(head)
+        if off and off['issue']:
+            t0 = pd.Timestamp(off['issue'])
+            for p in off['points']:
+                t = (t0 + pd.Timedelta(hours=p['h'])).to_pydatetime()
+                if not fixes or t > fixes[-1][0]:
+                    fixes.append([t, p['lat'], p['lon'] % 360, p['kt']])
+        track = []
+        if tid in det:
+            d = det[tid]
+            lead = (pd.to_datetime(d['valid_time'], utc=True) - pd.Timestamp(cycle)).dt.total_seconds() / 3600
+            track = [[int(round(h)), float(la), float(lo)] for h, la, lo in zip(lead, d['lat'], d['lon'])
+                     if 0 <= h <= view3d.STEPS[-1] and pd.notna(la) and pd.notna(lo)]
+        items.append({'id': tid, 'name': str(jt['name']).title() if jt.get('name') else tid,
+                      'group': [s for s in storms if s['track_id'] == tid], 'obs': obs, 'fixes': fixes, 'track': track})
+    view3d.update(OUTPUT_DIR, items, cycle)
+
+
 def _band_cmap(colors: list, levels: list):
     """[低於範圍, 各級距…, 高於範圍] 的色票 → contourf 用的 (cmap, norm)。"""
     from matplotlib.colors import BoundaryNorm, ListedColormap  # type: ignore
@@ -6057,6 +6092,12 @@ def main():
         print(f"[STEER] 高空圖失敗，略過: {e}")
     for tid in dict.fromkeys(s['track_id'] for s in storms):
         next(s for s in storms if s['track_id'] == tid).update(steering_maps=steer.get('steer', []), t850_maps=steer.get('t850', []))
+
+    # 「3D Beta」頁的即時資料。加分項，失敗不影響其他產品（頁面沿用上一輪的檔案）
+    try:
+        update_view3d(storms)
+    except Exception as e:
+        print(f"[3D] 更新失敗，略過: {e}")
 
     # 沿 AIFS 路徑的垂直風切：每顆颱風一張。加分項，失敗不影響其他產品
     try:

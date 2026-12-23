@@ -10,6 +10,7 @@
    - 頁面引用的本地圖片／檔案都存在（抓到路徑拼錯）
    - 沒有 None／nan 漏進屬性裡
    - 每顆颱風都有五個分頁與摘要，概況裡的區塊順序正確
+   - 3D Beta 頁的檔案、導覽列位置與資料格式
 """
 from __future__ import annotations
 
@@ -19,8 +20,10 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
+from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -256,6 +259,61 @@ def check_phone_charts(docs: str) -> list[str]:
     return problems
 
 
+def check_3d(html: str, docs: str) -> list[str]:
+    """3D Beta 頁：排在歷史旁邊、檔案齊全、中英文字一致、風場壓縮前後一致。"""
+    import numpy as np
+    import view3d
+    bad = []
+    for name, links in (('頁首', re.search(r'<nav class="top-nav".*?</nav>', html, re.S)), ('手機底部', re.search(r'<nav class="bottom-nav".*?</nav>', html, re.S))):
+        order = re.findall(r'data-route="([^"]+)"', links.group(0)) if links else []
+        if 'archive' not in order or order[order.index('archive') + 1:][:1] != ['3d']:
+            bad.append(f'{name}導覽列的 3D Beta 不在歷史旁邊：{order}')
+    src = re.search(r'id="v3d"[^>]*data-src="([^"?]+)\?v=(\w+)"', html)
+    if not src or not os.path.exists(os.path.join(docs, src.group(1))):
+        return bad + ['找不到 3D 頁的程式']
+    if '"three/addons/"' not in html:
+        bad.append('缺 three.js 的 importmap')
+    out = os.path.join(docs, '3d')
+    for fn in os.listdir(g.WEB3D_DIR):
+        if not os.path.exists(os.path.join(out, fn)):
+            bad.append(f'docs/3d/ 少了 {fn}')
+        if fn.endswith('.js'):
+            code = open(os.path.join(out, fn), encoding='utf-8').read()
+            for dep, ver in re.findall(r"from '\./([\w-]+\.js)(\?v=\w+)?'", code):
+                if ver != f'?v={src.group(2)}' or not os.path.exists(os.path.join(out, dep)):
+                    bad.append(f'{fn} 引用 {dep}{ver} 不對')
+    if shutil.which('node'):
+        js = ("import {TX} from './text.js'; const k = o => Object.keys(o).sort().join(); "
+              "if (k(TX.zh) !== k(TX.en)) throw new Error('zh/en keys differ');")
+        for args, code in ([['--input-type=module', '-e', js], None],
+                           *[[['--input-type=module', '--check'], open(os.path.join(g.WEB3D_DIR, fn), encoding='utf-8').read()]
+                             for fn in sorted(os.listdir(g.WEB3D_DIR)) if fn.endswith('.js')]):
+            r = subprocess.run(['node', *args], input=code, capture_output=True, text=True, cwd=g.WEB3D_DIR)
+            if r.returncode:
+                bad.append(f'3D 程式檢查失敗：{r.stderr.strip()[-300:]}')
+    # 範例檔拆開、重新壓縮後要完全相同
+    blob = open(os.path.join(g.WEB3D_DIR, 'infa.bin'), 'rb').read()
+    head, steps = view3d.unpack_wind(blob)
+    _, again = view3d.unpack_wind(view3d.pack_wind(steps, datetime(2026, 10, 29)))
+    if len(steps) != len(view3d.STEPS) or any(not np.allclose(a[k], b[k], atol=1e-3) for a, b in zip(steps, again) for k in view3d.KEYS):
+        bad.append('風場壓縮前後不一致')
+    return bad
+
+
+def check_archive_trends(docs: str) -> list[str]:
+    """歷史頁的預報趨勢：每顆颱風的模式分頁都照固定順序，存檔裡的模式一個不少。"""
+    bad = []
+    for path in sorted(glob.glob(os.path.join(docs, 'archive', 'WP*_trend.html'))):
+        tid = os.path.basename(path).split('_')[0]
+        frag = open(path, encoding='utf-8').read()
+        tabs = re.findall(r'class="model-tab-btn[^>]*data-model="([^"]+)"', frag)
+        panels = re.findall(r'class="model-panel"[^>]*data-model="([^"]+)"', frag)
+        saved = [lbl for lbl, _ in json.load(open(os.path.join(docs, 'archive', f'{tid}.json'), encoding='utf-8')).get('trends', [])]
+        if len(saved) > 1 and (tabs != [m for m in g.ARCHIVE_MODEL_ORDER if m in saved] or panels != tabs):
+            bad.append(f'{tid} 的模式順序不對：{tabs}')
+    return bad
+
+
 def check_fonts() -> list[str]:
     """圖裡用到的中文字，自帶的字型都要有，否則會畫成空心方塊。字型只收常用字，新增文字時由這裡把關。"""
     from matplotlib.ft2font import FT2Font
@@ -310,6 +368,8 @@ def main() -> int:
             h = open(os.path.join(out, 'index.html'), encoding='utf-8').read()
             bad += [f'[重建] {p}' for p in check_html(h, out, storms)]
             bad += [f'[手機圖] {p}' for p in check_phone_charts(out)]
+            bad += [f'[3D] {p}' for p in check_3d(h, out)]
+            bad += [f'[歷史趨勢] {p}' for p in check_archive_trends(out)]
             print(f'[TEST] 重建 {len({s["track_id"] for s in storms})} 顆颱風、{len(storms)} 個模式項目，頁面 {len(h) // 1024} KB')
     for p in bad:
         print('FAIL:', p)
