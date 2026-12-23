@@ -608,7 +608,26 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
 @media (max-width: 345px) { .score-table { font-size: .72em; } }
 .run-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
 .off-table td.c-off { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.score-more { margin: 28px 0 10px; font-size: 1em; font-weight: 750; }
+/* 點標題才展開的段落（.fold）與整塊面板（.fold-panel、.fold-sec） */
+.fold { border-top: 1px solid var(--border); }
+.panel > .fold, .model-panel > .fold, .lazy-frag > .fold { margin-top: 18px; }
+.fold + .fold { margin-top: 0; }
+.fold > summary, .fold-panel > summary, .fold-sec > summary { list-style: none; cursor: pointer; }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 10px 6px 10px 2px; }
+.fold > summary::-webkit-details-marker, .fold-panel > summary::-webkit-details-marker, .fold-sec > summary::-webkit-details-marker { display: none; }
+.fold > summary h4 { margin: 0; font-size: 1em; font-weight: 700; line-height: 1.45; }
+.fold > summary::after, .fold-panel > summary::after, .fold-sec > summary::after {
+    content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 auto;
+    border-right: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2); transform: rotate(45deg); transition: transform .25s; }
+.fold[open] > summary::after, .fold-panel[open] > summary::after, .fold-sec[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.fold > summary:hover h4, .fold-panel > summary:hover, .fold-sec > summary:hover h3 { color: var(--accent); }
+.fold > summary:focus-visible, .fold-panel > summary:focus-visible, .fold-sec > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.fold-body { padding: 2px 2px 16px; }
+.fold-panel:not([open]) > summary { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.fold-sec > summary { align-items: center; margin-bottom: 16px; }
+.fold-sec > summary .legend-inline { margin-left: auto; }
+.fold-sec > summary::after { margin-left: 4px; }
+@media (max-width: 600px) { .fold-sec:not([open]) > summary .legend-inline { display: none; } }
 /* ── 颱風歷史存檔 ── */
 .arch-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 12px; margin: 18px 0 22px; }
 .arch-year { margin: 22px 0 -6px; font-size: 1.05em; font-weight: 750; color: var(--text-2); }
@@ -740,9 +759,9 @@ kbd { background: var(--surface-3); border: 1px solid var(--border); border-bott
 }
 .scale-row { display:grid; grid-template-columns: 70px 1fr auto; align-items:center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-weight: 650; font-size:.9em; }
 .scale-row .badge-cat { text-align:center; }
-.read-list { display:grid; gap: 16px; }
-.read-list h4 { font-size: .92em; font-weight: 800; }
-.read-list .map-note { margin-top: 4px; }
+.read-list { margin-top: -10px; }
+.read-list > .fold:first-child { border-top: 0; }
+.read-list .map-note { margin-top: 0; }
 .keys-list { display:grid; gap: 10px; font-size:.9em; }
 .keys-list div { display:flex; justify-content:space-between; gap: 12px; align-items:center; padding-bottom: 10px; border-bottom: 1px dashed var(--border); }
 .keys-list div:last-child { border-bottom:0; padding-bottom:0; }
@@ -1524,7 +1543,9 @@ footer { border-top: 0; padding: 0 24px 16px; margin-top: 24px; }
 .env-tile .env-s { grid-column: 2; font-size: .84em; color: var(--text-2); line-height: 1.45; }
 .env-tile > .panel { border: 0 !important; box-shadow: none !important; background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 0; padding: 0 18px 18px; opacity: 1 !important; transform: none !important; }
 .env-tile > .panel > .panel-header { display: none; }
-@media (max-width: 700px) { .env-tiles { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1001px) { .env-tiles.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .env-tiles.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .env-tiles, .env-tiles.n4 { grid-template-columns: minmax(0, 1fr); } }
 .sec-select { max-width: 11em; text-overflow: ellipsis; }
 @media (max-width: 600px) {
     /* 手機：區塊與模式兩個選單排同一列 */

@@ -136,8 +136,9 @@ const I18N = {
     'genesis.sum.none': 'None of the {n} models shows a clear genesis signal (10% of members or more). Highest: {top}, {p}.',
     'genesis.sum.zero': 'No member of any of the {n} models forecasts a new system in this run.',
     'genesis.share.note': 'Percentage on each tab = share of ensemble members in which a new system forms south of 30°N in the map area and lasts at least 12 h. Storms already being tracked are not counted. Forecast length: GEFS 5 days, ECMWF-ENS 6 or 15 days, the others 15 days.',
-    'steer.teaser':     'Which way would the large-scale flow carry a storm? 500 hPa winds and the edge of the subtropical high (the 5880 line), now to +120 h.',
-    'steer.open':       'View steering flow →',
+    'steer.teaser':     'Which way would the large-scale flow carry a storm, and where is the cold air? 500 hPa height with the edge of the subtropical high (the 5880 line), and 850 hPa temperature and wind, now to +120 h.',
+    'steer.open':       'View upper-air maps →',
+    'panel.upper':      'Upper-air maps',
     'genesis.open':     'Explore outlook →',
     'genesis.compare':  'Compare models',
     'genesis.compare.hint': 'Drag the divider to compare two models',
@@ -187,13 +188,13 @@ const I18N = {
     'score.tab.allst.homog': 'All storms · homogeneous',
     'score.legend.tip': 'The three most accurate models are highlighted. Tap a model in the legend to show only that line; tap it again to show all.',
     'frag.loading':     'Loading…',
-    'season.phase':     'By situation',
+    'season.phase':     'By situation: recurvature and starting intensity',
     'season.phase.note': 'Same homogeneous track error, split by situation: before and after the storm recurved (the moment the observed track turned from westward to eastward; {n} storms recurved so far), and by the storm\'s intensity at the time the forecast was made.',
     'season.ph.pre':    'Before recurvature',
     'season.ph.post':   'After recurvature',
     'season.ph.weak':   'Init: TS or weaker',
     'season.ph.typhoon': 'Init: typhoon',
-    'season.gen':       'Genesis signals',
+    'season.gen':       'Genesis signals compared with the storms that formed',
     'season.gen.pending': 'Collecting data: the genesis clusters of the 1000-member ensemble are logged from each run and will be compared with the storms that actually form.',
     'season.gen.note':  'For each storm: the earliest run of the 1000-member ensemble in which an unnamed genesis cluster (at least 10% of members) formed within 500 km and ±48 h of where and when the storm actually appeared.',
     'season.gen.storm': 'Storm',
@@ -289,7 +290,8 @@ const I18N = {
     'sp.label':         'Section',
     'env.ohc':          'Ocean heat content along the JTWC forecast track',
     'env.shear':        '200–850 hPa wind shear along the AIFS track',
-    'env.steer':        '500 hPa steering flow',
+    'env.steer':        '500 hPa height, wind and sea-level pressure',
+    'env.t850':         'Low-level temperature and wind',
     'mp.fallback':      'No {m} here · showing {y}',
     'note.how':         'How to read this',
     'tmap.fail':        'The map could not load. Reload the page to try again.',
@@ -306,9 +308,13 @@ const I18N = {
     'score.official':   'JTWC / JMA / CWA rows are the official forecasts, each verified against its own positions (JTWC warnings, JMA and CWA analyses) and its own wind scale, so they are ranked only among themselves: the homogeneous tab uses only the forecasts all of them issued for the same time, the all-forecasts tab each one’s full set.',
     'note.ohc':         'Tropical cyclone heat potential: heat stored above 26 °C between the sea surface and the 26 °C isotherm (kJ/cm²), computed from the latest daily CMEMS (Copernicus Marine) 1/12° ocean analysis, or HYCOM (US Navy) as a backup &nbsp;·&nbsp; A thick warm layer keeps the water under a typhoon warm even when it stirs the ocean, which favors strengthening; about 50 kJ/cm² (yellow and warmer) is a common threshold &nbsp;·&nbsp; Black = water colder than 26 °C or land &nbsp;·&nbsp; Dot = current JTWC position, solid line = track so far, dashed = JTWC forecast (dots every 24 h)',
     'sub.steer':        'Steering',
+    'sub.t850':         '850 hPa',
     'panel.steer':      'Steering Flow (500 hPa)',
-    'note.steer':       'AIFS-single (ECMWF\'s AI model) 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) &nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Navy line and dot = AIFS-single track and the storm\'s position at that time &nbsp;·&nbsp; Tabs = forecast hour',
-    'note.steer.env':   'AIFS-single (ECMWF\'s AI model) 500 hPa streamlines, wind speed (shading) and height (gray, every 30 gpm) &nbsp;·&nbsp; Red line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Tabs = forecast hour',
+    'note.steer':       'AIFS-single (ECMWF\'s AI model). Colors = height of the 500 hPa surface, one color per 6 dam (60 m), red = high, blue and purple = low &nbsp;·&nbsp; Thick white line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Wind barbs = 500 hPa wind, roughly the flow that carries a storm &nbsp;·&nbsp; Thin black lines, H and L = sea-level pressure (hPa) &nbsp;·&nbsp; Navy line and dot = AIFS-single track and the storm\'s position at that time &nbsp;·&nbsp; Tabs = forecast hour',
+    'note.steer.env':   'AIFS-single (ECMWF\'s AI model). Colors = height of the 500 hPa surface, one color per 6 dam (60 m), red = high, blue and purple = low &nbsp;·&nbsp; Thick white line = 5880 gpm, the usual edge of the subtropical high: typhoons tend to move around it, heading west while the high extends west and turning north where it ends &nbsp;·&nbsp; Wind barbs = 500 hPa wind, roughly the flow that carries a storm &nbsp;·&nbsp; Thin black lines, H and L = sea-level pressure (hPa) &nbsp;·&nbsp; Tabs = forecast hour',
+    'panel.t850':       'Low-level Temperature and Wind (850 hPa)',
+    'note.t850':        'AIFS-single, about 1.5 km above the sea. Colors = air temperature, one color per degree; white lines every 2°C, dark red line = 0°C &nbsp;·&nbsp; Tightly packed lines = a front. Cold, dry air reaching a storm weakens it or starts its change into an extratropical cyclone &nbsp;·&nbsp; Wind barbs = 850 hPa wind: strong southwesterlies south of a storm feed it moisture and can bring heavy rain far from the center &nbsp;·&nbsp; H and L = sea-level pressure centers &nbsp;·&nbsp; Gray = terrain higher than the 850 hPa surface &nbsp;·&nbsp; Navy line and dot = AIFS-single track and the storm\'s position at that time &nbsp;·&nbsp; Tabs = forecast hour',
+    'note.t850.env':    'AIFS-single, about 1.5 km above the sea. Colors = air temperature, one color per degree; white lines every 2°C, dark red line = 0°C &nbsp;·&nbsp; Tightly packed lines = a front. Cold, dry air reaching a storm weakens it or starts its change into an extratropical cyclone &nbsp;·&nbsp; Wind barbs = 850 hPa wind: strong southwesterlies south of a storm feed it moisture and can bring heavy rain far from the center &nbsp;·&nbsp; H and L = sea-level pressure centers &nbsp;·&nbsp; Gray = terrain higher than the 850 hPa surface &nbsp;·&nbsp; Tabs = forecast hour',
     'score.m.track': 'Track',
     'score.more':     'More measures: along-track, cross-track and intensity',
     'score.m.at': 'Along-track',
@@ -375,7 +381,7 @@ const I18N = {
     'about.kicker':     'About',
     'about.title':      'How to read this site',
     'about.intro':      'AI and physics-based ensemble forecasts for Western Pacific tropical cyclones, redrawn in one style every 10–15 minutes beside the official forecasts from JTWC, JMA (Japan) and CWA (Taiwan). One model menu switches every chart to the same model.',
-    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, steering flow), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li>',
+    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, 500 and 850 hPa maps), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li>',
     'about.prob':       'Probabilities on this site are the share of ensemble members that forecast an outcome — a measure of how much the models agree, not an official forecast probability. A deterministic run (AIFS-single, ECMWF HRES, AIGFS, GFS) is a single possible scenario.',
     'about.scale':      'Intensity categories',
     'about.reading':    'Reading the maps',
@@ -472,8 +478,9 @@ const I18N = {
     'genesis.sum.none': '{n} 個模式都沒有明顯的生成訊號（10% 以上的成員才算）。最高的是 {top}：{p}。',
     'genesis.sum.zero': '這一期 {n} 個模式的所有成員都沒有預測新系統生成。',
     'genesis.share.note': '分頁上的百分比＝預測會有新系統的成員比例：生成點在 30°N 以南、走進圖中範圍、延續至少 12 小時才算；已經在追蹤的颱風不算。預報長度：GEFS 5 天、ECMWF-ENS 6 或 15 天、其他 15 天。',
-    'steer.teaser':     '大環境的氣流會把颱風往哪裡帶？500 hPa 的風場與太平洋高壓邊緣（5880 線），從現在到 +120 小時。',
-    'steer.open':       '看駛流場 →',
+    'steer.teaser':     '大環境的氣流會把颱風往哪裡帶、冷空氣到哪裡了？500 hPa 高度與太平洋高壓邊緣（5880 線），以及 850 hPa 氣溫與風場，從現在到 +120 小時。',
+    'steer.open':       '看高空圖 →',
+    'panel.upper':      '高空圖',
     'genesis.open':     '查看生成潛勢 →',
     'genesis.compare':  '模式比較',
     'genesis.compare.hint': '拖曳分隔線比較兩個模式',
@@ -523,13 +530,13 @@ const I18N = {
     'score.tab.allst.homog': '所有颱風・同質樣本',
     'score.legend.tip': '預設突顯最準的三個模式。點圖例裡的模式只看那條線，再點一次全部顯示。',
     'frag.loading':     '載入中…',
-    'season.phase':     '依情境',
+    'season.phase':     '依情境：轉向前後、起報時的強度',
     'season.phase.note': '同一份同質樣本的路徑誤差，依情境拆開：颱風轉向前／後（實況路徑由西行轉東行的那一刻切，目前 {n} 顆颱風有轉向），以及起報當時颱風的強度。',
     'season.ph.pre':    '轉向前',
     'season.ph.post':   '轉向後',
     'season.ph.weak':   '起報時：熱帶風暴以下',
     'season.ph.typhoon': '起報時：颱風',
-    'season.gen':       '生成訊號對照',
+    'season.gen':       '生成訊號對照：預測的系統後來有沒有生成',
     'season.gen.pending': '資料收集中：每一報都會記錄 1000 成員系集的生成群，之後跟真的生成的颱風對照。',
     'season.gen.note':  '每顆颱風：1000 成員系集最早在哪一報就有未命名的生成群（至少 10% 成員），其生成點與時間落在颱風實際出現位置 500 公里、±48 小時內。',
     'season.gen.storm': '颱風',
@@ -625,7 +632,8 @@ const I18N = {
     'sp.label':         '區塊',
     'env.ohc':          '沿 JTWC 預報路徑的海洋熱含量',
     'env.shear':        '沿 AIFS 路徑的 200–850 hPa 垂直風切',
-    'env.steer':        '500 hPa 駛流場',
+    'env.steer':        '500 hPa 高度、風場與海平面氣壓',
+    'env.t850':         '低層氣溫與風場',
     'mp.fallback':      '這張圖沒有 {m}，顯示 {y}',
     'note.how':         '怎麼看這張圖',
     'tmap.fail':        '地圖載入失敗，請重新整理頁面再試一次。',
@@ -642,9 +650,13 @@ const I18N = {
     'score.official':   'JTWC／JMA／CWA 列是官方預報，各自以自己的定位（JTWC 警報、日本氣象廳與中央氣象署自己的分析位置）與自己的風速校驗，所以不和模式一起排名，只在彼此之間比：「同質樣本」分頁只用三家同一時間都有發布的預報，「全部樣本」分頁則各自用自己全部的預報。',
     'note.ohc':         '熱帶氣旋熱潛能：海面到 26 °C 等溫線之間、高於 26 °C 的熱量（kJ/cm²），由 CMEMS（歐盟哥白尼海洋服務）1/12° 最新一天的海洋分析計算，取不到時改用 HYCOM（美國海軍） &nbsp;·&nbsp; 暖水層越厚，颱風攪動海水時底下越不容易變冷，越有利增強；常用約 50 kJ/cm²（黃色以上）當門檻 &nbsp;·&nbsp; 黑色＝低於 26 °C 的海水或陸地 &nbsp;·&nbsp; 圓點＝JTWC 目前位置，實線＝目前為止的路徑，虛線＝JTWC 預報（每 24 小時一點）',
     'sub.steer':        '駛流場',
+    'sub.t850':         '850 hPa',
     'panel.steer':      '駛流場（500 hPa）',
-    'note.steer':       'AIFS-single（ECMWF 的 AI 模式）的 500 hPa 流線、風速（底色）與高度（灰線，每 30 gpm 一條） &nbsp;·&nbsp; 紅線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 深藍線與圓點＝AIFS-single 路徑與颱風在該時刻的位置 &nbsp;·&nbsp; 分頁＝預報時數',
-    'note.steer.env':   'AIFS-single（ECMWF 的 AI 模式）的 500 hPa 流線、風速（底色）與高度（灰線，每 30 gpm 一條） &nbsp;·&nbsp; 紅線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 分頁＝預報時數',
+    'note.steer':       'AIFS-single（ECMWF 的 AI 模式）。底色＝500 hPa 高度，每 6 dam（60 公尺）一色，紅色高、藍紫色低 &nbsp;·&nbsp; 白色粗線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 風標＝500 hPa 的風，大致就是帶著颱風走的氣流 &nbsp;·&nbsp; 黑色細線與 H、L＝海平面氣壓（hPa） &nbsp;·&nbsp; 深藍線與圓點＝AIFS-single 路徑與颱風在該時刻的位置 &nbsp;·&nbsp; 分頁＝預報時數',
+    'note.steer.env':   'AIFS-single（ECMWF 的 AI 模式）。底色＝500 hPa 高度，每 6 dam（60 公尺）一色，紅色高、藍紫色低 &nbsp;·&nbsp; 白色粗線＝5880 gpm，通常當作太平洋高壓的邊緣：颱風多沿著它的外圍移動，高壓西伸時往西走、到高壓西緣轉北 &nbsp;·&nbsp; 風標＝500 hPa 的風，大致就是帶著颱風走的氣流 &nbsp;·&nbsp; 黑色細線與 H、L＝海平面氣壓（hPa） &nbsp;·&nbsp; 分頁＝預報時數',
+    'panel.t850':       '低層氣溫與風場（850 hPa）',
+    'note.t850':        'AIFS-single，大約在海面上 1.5 公里。底色＝氣溫，每 1 度一色；白線每 2°C 一條，暗紅線＝0°C &nbsp;·&nbsp; 等溫線密集的地方是鋒面；乾冷空氣碰到颱風，颱風會減弱或開始變性為溫帶氣旋 &nbsp;·&nbsp; 風標＝850 hPa 的風：颱風南側的強西南風會送來水氣，離中心很遠的地方也可能下大雨 &nbsp;·&nbsp; H、L＝地面高低壓中心 &nbsp;·&nbsp; 灰色＝地形比 850 hPa 還高的地方 &nbsp;·&nbsp; 深藍線與圓點＝AIFS-single 路徑與颱風在該時刻的位置 &nbsp;·&nbsp; 分頁＝預報時數',
+    'note.t850.env':    'AIFS-single，大約在海面上 1.5 公里。底色＝氣溫，每 1 度一色；白線每 2°C 一條，暗紅線＝0°C &nbsp;·&nbsp; 等溫線密集的地方是鋒面；乾冷空氣碰到颱風，颱風會減弱或開始變性為溫帶氣旋 &nbsp;·&nbsp; 風標＝850 hPa 的風：颱風南側的強西南風會送來水氣，離中心很遠的地方也可能下大雨 &nbsp;·&nbsp; H、L＝地面高低壓中心 &nbsp;·&nbsp; 灰色＝地形比 850 hPa 還高的地方 &nbsp;·&nbsp; 分頁＝預報時數',
     'score.m.track': '路徑誤差',
     'score.more':     '其他指標：沿路徑、跨路徑與強度',
     'score.m.at': '沿路徑',
@@ -711,7 +723,7 @@ const I18N = {
     'about.kicker':     '說明',
     'about.title':      '如何閱讀本站',
     'about.intro':      '彙整 AI 與物理模式對西北太平洋熱帶氣旋的系集預報，每 10–15 分鐘以統一樣式重畫，並與 JTWC、日本氣象廳、中央氣象署的官方預報並列。上方的模式選單可以一次把所有圖切到同一個模式。',
-    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、駛流場）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與每一年颱風季的成績。</li>',
+    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、500 與 850 hPa 高空圖）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與每一年颱風季的成績。</li>',
     'about.prob':       '本站的「機率」是系集成員中有多少比例這樣預報，代表模式之間的一致程度，不是官方的機率預報；決定報（AIFS-single、ECMWF HRES、AIGFS、GFS）只是其中一種可能情境。',
     'about.scale':      '強度分級',
     'about.reading':    '圖面說明',
@@ -1775,9 +1787,13 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
         c.setAttribute('aria-pressed', c === card ? 'true' : 'false');
     });
     const toBox = () => box.scrollIntoView({behavior: reduced() ? 'auto' : 'smooth', block: 'start'});
+    // 看單一颱風時把下面的整季校驗收起來，回到清單再打開；自己開合過就不動它
+    const season = view.querySelector('#sec-season');
+    const foldSeason = open => { if (season && !season.dataset.user) season.open = open; };
     function close() {
         openId = null;
         box.hidden = true;
+        foldSeason(true);
         mark(null);
         delete view.dataset.title;
         updateTitle();
@@ -1790,6 +1806,7 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
         view.dataset.title = `${card.querySelector('.arch-name').textContent} (${tid})`;
         updateTitle();
         box.hidden = false;
+        foldSeason(false);
         box.querySelector('.arch-title').textContent = card.querySelector('.arch-name').textContent + ' · ' + tid;
         try {
             // 成績單與趨勢圖不需要地圖：先放上去，地圖函式庫載不到也看得到
@@ -2013,8 +2030,30 @@ document.addEventListener('click', e => {
 });
 // 展開／收合「背景與校驗」後，區塊位置變了，段落導覽重新標示
 document.addEventListener('toggle', e => {
-    if (e.target.classList && (e.target.classList.contains('sec-group') || e.target.classList.contains('env-tile'))) { refreshSubnavs(); scrollSpy(); updateIndicators(); }
+    if (e.target.matches && e.target.matches('.sec-group, .env-tile, .fold, .fold-panel, .fold-sec')) { refreshSubnavs(); scrollSpy(); updateIndicators(); }
 }, true);
+// 說明頁的次要區塊在手機上預設收合
+if (matchMedia('(max-width: 700px)').matches) $$('details[data-fold-phone]').forEach(d => { d.open = false; });
+// 使用者自己開合過的區塊：有新資料自動重新整理後恢復原狀，捲動位置才對得上
+const FOLDS = '.env-tile, .fold, .fold-panel, .fold-sec';
+const foldKey = d => {
+    const v = d.closest('.view'), k = d.id || (d.querySelector('summary [data-i18n]') || {dataset: {}}).dataset.i18n;
+    return v && k && !d.closest('.lazy-frag, .arch-score') ? v.dataset.view + '|' + k : null;
+};
+document.addEventListener('click', e => {
+    const s = e.target.closest('summary'), d = s && s.parentElement;
+    if (d && d.matches(FOLDS)) d.dataset.user = '1';
+});
+function saveFolds() {
+    const st = {};
+    $$(FOLDS).forEach(d => { const k = d.dataset.user && foldKey(d); if (k) st[k] = d.open; });
+    try { sessionStorage.setItem('folds', JSON.stringify(st)); } catch (e) {}
+}
+(() => {
+    let st = null;
+    try { st = JSON.parse(sessionStorage.getItem('folds')); sessionStorage.removeItem('folds'); } catch (e) {}
+    if (st) $$(FOLDS).forEach(d => { const k = foldKey(d); if (k && k in st) { d.open = st[k]; d.dataset.user = '1'; } });
+})();
 document.addEventListener('error', e => { if (e.target && e.target.tagName === 'IMG') refreshSubnavs(); }, true);
 
 // ── 捲動：頁首進度條、段落導覽 ──────────────────────────────────────
@@ -3077,6 +3116,7 @@ function tickClock() {
 let statusFails = 0, checking = false;
 function reloadPage() {
     try { sessionStorage.setItem('scroll:' + location.hash, String(scrollY)); } catch (e) {}
+    saveFolds();
     location.reload();
 }
 async function checkUpdate() {
