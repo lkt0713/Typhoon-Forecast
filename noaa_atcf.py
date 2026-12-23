@@ -137,7 +137,13 @@ def _atcf_radii(f: list[str]) -> dict:
             for q, v in zip(RADII_QUADS, r)}
 
 
-def parse_atcf(text: str, member: int, year: int) -> pd.DataFrame:
+def _storm_year(num: int, cycle) -> int:
+    """a-deck 只有編號沒有年份：一月仍在活動、編號已到 10 以上的颱風是前一年的（JTWC 跨年不換編號），
+    不這樣判斷的話 WP322026 到了 2027-01-01 會變成一顆不存在的 WP322027。"""
+    return cycle.year - 1 if cycle.month == 1 and num >= 10 else cycle.year
+
+
+def parse_atcf(text: str, member: int, cycle) -> pd.DataFrame:
     """ATCF a-deck → long format（track_id, member, step, lat, lon, mslp_hpa, wind_kt, 暴風半徑）。
 
     同一時距會因 34／50／64 kt 風圈重複出現好幾列，位置與強度都一樣：位置取第一列，
@@ -154,7 +160,7 @@ def parse_atcf(text: str, member: int, year: int) -> pd.DataFrame:
             continue
         if num >= 80:
             continue
-        tid = f"{f[0]}{num:02d}{year}"
+        tid = f"{f[0]}{num:02d}{_storm_year(num, cycle)}"
         if (tid, tau) in seen:
             seen[(tid, tau)].update(_atcf_radii(f))
             continue
@@ -217,7 +223,7 @@ def fetch_ensemble(model: str, cycle: datetime, cfg: dict,
         if resp.status_code in (403, 404):
             continue
         resp.raise_for_status()
-        parts.append(parse_atcf(resp.text, member=i, year=cycle.year))
+        parts.append(parse_atcf(resp.text, member=i, cycle=cycle))
     tracks = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
     if not tracks.empty and known_ids is not None:
         tracks = tracks[tracks["track_id"].isin(known_ids)]
@@ -225,7 +231,7 @@ def fetch_ensemble(model: str, cycle: datetime, cfg: dict,
     stamp = cycle.strftime("%Y_%m_%dT%H_00")
     prefix = cfg["local_prefix"]
     if tracks.empty:
-        tracks = parse_atcf("", 0, cycle.year)
+        tracks = parse_atcf("", 0, cycle)
     # 平均自己算（與 ECMWF 同一套「半數成員」截斷），不用 NCEP 的 aemn／aimn，
     # 各模式的平均路徑才是同一個定義
     _write_csv(_to_paired(_ensemble_mean(tracks), cycle),
@@ -244,7 +250,7 @@ def fetch_deterministic(model: str, cycle: datetime, cfg: dict,
     if resp.status_code in (403, 404):
         return False
     resp.raise_for_status()
-    det = parse_atcf(resp.text, member=0, year=cycle.year)
+    det = parse_atcf(resp.text, member=0, cycle=cycle)
     if known_ids is not None:
         det = det[det["track_id"].isin(known_ids)]
     stamp = cycle.strftime("%Y_%m_%dT%H_00")
@@ -259,7 +265,7 @@ def fetch_deterministic(model: str, cycle: datetime, cfg: dict,
 GENESIS = {"GFS": ("gefs", ["ac00"] + [f"ap{i:02d}" for i in range(1, 31)])}
 
 
-def parse_atcf_gen(text: str, member: int, year: int) -> pd.DataFrame:
+def parse_atcf_gen(text: str, member: int, cycle) -> pd.DataFrame:
     """生成追蹤的 ATCF 變體 → long format。
 
     比一般 a-deck 多一欄（第 3 欄是擾動的識別字串），編號欄有兩種：已命名的颱風
@@ -282,7 +288,8 @@ def parse_atcf_gen(text: str, member: int, year: int) -> pd.DataFrame:
             num = re.match(r"(\d+)", sid)
             if not num:
                 continue
-            tid = f"{basin}{int(num.group(1)):02d}{year}"
+            n = int(num.group(1))
+            tid = f"{basin}{n:02d}{_storm_year(n, cycle)}"
         if (tid, tau) in seen:
             continue
         seen.add((tid, tau))
@@ -350,8 +357,8 @@ def fetch_genesis(model: str, cycle: datetime, cfg: dict) -> bool:
         if r.status_code in (403, 404):
             continue
         r.raise_for_status()
-        parts.append(parse_atcf_gen(r.text, member=i, year=cycle.year))
-    tracks = pd.concat(parts, ignore_index=True) if parts else parse_atcf_gen("", 0, cycle.year)
+        parts.append(parse_atcf_gen(r.text, member=i, cycle=cycle))
+    tracks = pd.concat(parts, ignore_index=True) if parts else parse_atcf_gen("", 0, cycle)
     tracks = _drop_land_genesis(tracks)
     stamp = cycle.strftime("%Y_%m_%dT%H_00")
     _write_csv(_to_paired(tracks, cycle),
