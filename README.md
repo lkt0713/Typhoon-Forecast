@@ -33,6 +33,11 @@
 - **總覽**：目前追蹤的颱風與重點數字
 - **生成潛勢**：各模式的系集生成訊號，每個分頁標出預測會有新系統（達到 34 kt）的成員比例；另附 500 hPa 與 850 hPa 高空圖（沒有颱風時也更新）
 - **歷史**：每顆颱風的實際路徑、各報預報、成績單（颱風結束後自動產生的排名圖）與資料下載；每一年的颱風季有該年所有颱風合計的校驗、依情境拆開的校驗（轉向前／後、起報時強度），以及生成訊號對照（1000 成員系集的生成群 vs 實際生成的颱風）
+- **3D Beta**：三個可以旋轉、播放的 3D 畫面，點開才載入
+  - **三層風**：最新一期 AIFS-single 的 850／500／200 hPa 風場，點地圖看那裡的駛流場與垂直風切；有颱風時沿預報路徑移動
+  - **系集路徑**：ECMWF-ENS 與 AIFS-ENS 的成員路徑，高度代表預報時間，看得出成員什麼時候開始分歧
+  - **雲頂**：以颱風為中心的向日葵 9 號雲頂高度，最近 48 小時每 3 小時一張
+  - 沒有颱風時，系集路徑與雲頂用 2026 年 10 月的 In-Fa 當範例
 - **說明**：各分頁的內容、強度分級、更新內容（點頁首的版本號會直接跳過去；資料在 `generate_forecast_website.py` 的 `CHANGELOG`，改版號時一併補上）
 
 **通知**：每次更新會記錄新系統、命名、強度分級變化、預報路徑大幅移動（150 公里以上）、登陸臺灣機率變動（10 個百分點以上）等事件，可用 RSS（[`feed.xml`](https://lkt0713.github.io/Typhoon-Forecast/feed.xml)）或 JSON Feed（[`feed.json`](https://lkt0713.github.io/Typhoon-Forecast/feed.json)）訂閱；設定 `NTFY_TOPIC` 後也會推播到 [ntfy](https://ntfy.sh) 的該主題。
@@ -44,11 +49,12 @@
 | 類別 | 來源 |
 |---|---|
 | AI 系集 | Google DeepMind WeatherNext（WN3-C、WN2-C r2、WN2-C r1、WN2-C 1000、GENC） |
-| ECMWF | Open Data：AIFS-ENS + AIFS-single、IFS ENS + HRES；AIFS-single 的 500 hPa 高度與風場、850 hPa 氣溫與風場、海平面氣壓，以及 200／850 hPa 風切 |
+| ECMWF | Open Data：AIFS-ENS + AIFS-single、IFS ENS + HRES；AIFS-single 的 500 hPa 高度與風場、850 hPa 氣溫與風場、海平面氣壓，以及 200／850 hPa 風切；3D Beta 頁的三層風場（850／500／200 hPa） |
 | NOAA | NCEP：AIGEFS + AIGFS、GEFS + GFS |
 | 官方預報 | JTWC、日本氣象廳、中央氣象署（氣象資料開放平臺 W-C0034-005） |
 | 海洋熱含量 | Copernicus Marine（CMEMS），備援為 HYCOM |
 | 衛星雲圖 | 向日葵 9 號 L1b 原始資料（NOAA Open Data，AWS `noaa-himawari9`，不需帳號） |
+| 雲頂高度 | NOAA 由向日葵 9 號反演的雲頂高度產品（同一個 `noaa-himawari9`，AHI-L2-FLDK-Clouds） |
 
 ## 運作方式
 
@@ -64,6 +70,8 @@
 | `satellite.py` | 下載並解讀向日葵 9 號 B13 原始檔（HSD），裁出颱風附近的亮度溫度 |
 | `ohc.py` | 由 CMEMS／HYCOM 水溫剖面計算熱帶氣旋熱潛能 |
 | `ecmwf_steering.py` | 下載 AIFS-single 500 hPa、850 hPa 與地面氣壓場（高空圖） |
+| `view3d.py` | 「3D Beta」頁的即時資料：下載並壓縮三層風場、整理系集成員路徑、裁切雲頂高度，寫進 `docs/3d/` |
+| `web3d/` | 「3D Beta」頁的程式（three.js）與 In-Fa 範例資料，由網站產生器複製到 `docs/3d/` |
 | `fonts/` | 圖裡中文字用的 Noto Sans TC（SIL OFL 授權，只留常用字） |
 | `ecmwf_shear.py` | 下載 AIFS-single 200／850 hPa 風場，沿路徑計算垂直風切 |
 

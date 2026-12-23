@@ -7,7 +7,7 @@ import pandas as pd  # type: ignore
 from datetime import datetime, timedelta, timezone
 
 # 網站版號，顯示在頁首語言切換鈕右邊。改版時只動這裡 —— HTML 由 f-string 取值。
-SITE_VERSION = "7.4.1"
+SITE_VERSION = "7.5.0"
 
 # 與 forecast.py 的 COLOR_MAP 同一組色票（灰→藍→綠→琥珀→橘→紅→紫），
 # 網頁上的字卡顏色才會跟地圖上的點對得起來。改色時兩邊要一起改。
@@ -1737,6 +1737,7 @@ ICONS = {
               'M7.2 4.9C4.2 6.9 3.1 10.5 4 13.6M16.8 19.1c3-2 4.1-5.6 3.2-8.7"/></svg>'),
     'genesis': (f'<svg {_ICON_ATTR}><circle cx="12" cy="12" r="9"/>'
                 '<path d="M3 12h18M12 3c3.2 3.6 3.2 14.4 0 18M12 3c-3.2 3.6-3.2 14.4 0 18"/></svg>'),
+    '3d': f'<svg {_ICON_ATTR}><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
     'about': f'<svg {_ICON_ATTR}><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.2"/></svg>',
     'archive': f'<svg {_ICON_ATTR}><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
     'play': '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
@@ -1985,6 +1986,34 @@ def _version_images(html: str, docs_dir: str) -> str:
     return _IMG_REF.sub(sub, html)
 
 
+WEB3D_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web3d')
+
+
+def _write_3d_assets(docs_dir: str) -> str:
+    """把 web3d/（3D Beta 頁的程式與 In-Fa 範例）複製到 docs/3d/，回傳程式的網址（帶內容雜湊）。
+
+    模組互相引用的網址也加上同一個雜湊，改版後瀏覽器才不會新舊檔混用。即時資料由 view3d.py 寫在同一個資料夾。"""
+    import hashlib
+    out = os.path.join(docs_dir, '3d')
+    os.makedirs(out, exist_ok=True)
+    files = {}
+    for fn in sorted(os.listdir(WEB3D_DIR)):
+        with open(os.path.join(WEB3D_DIR, fn), 'rb') as fh:
+            files[fn] = fh.read()
+    h = hashlib.sha1()
+    for data in files.values():
+        h.update(data)
+    ver = h.hexdigest()[:8]
+    for fn, data in files.items():
+        if fn.endswith('.js'):
+            data = re.sub(r"(from '\./[\w-]+\.js)'", rf"\1?v={ver}'", data.decode('utf-8')).encode('utf-8')
+        path = os.path.join(out, fn)
+        if not (os.path.exists(path) and open(path, 'rb').read() == data):
+            with open(path, 'wb') as fh:
+                fh.write(data)
+    return f'3d/view.js?v={ver}'
+
+
 def _write_static_assets(docs_dir: str) -> str:
     """寫出 site.css／site.js，回傳內容雜湊（8 碼）當網址的版本參數。"""
     import hashlib
@@ -2073,6 +2102,12 @@ CAVEAT_INTENSITY = "Read the intensities here as a trend, not as a forecast of p
 # 新版本加在最前面；第一筆的版本號必須等於 SITE_VERSION（tests/test_site.py 會檢查）。
 # 每點是 (中文, English)，寫給使用者看：說「看得到什麼」，不寫檔名與程式細節。
 CHANGELOG = [
+    ('7.5.0', '2026-12-23', [
+        ('新增「3D Beta」頁：三層風場、系集路徑、雲頂高度的 3D 畫面，可以旋轉、播放、點選位置看數值',
+         'New 3D Beta page: three wind layers, ensemble tracks and cloud-top heights in 3D. Rotate, play, and tap to read values'),
+        ('風場跟著每一期 AIFS 更新；有颱風時顯示現行颱風，沒有時用 2026 年 10 月的 In-Fa 當範例',
+         'Winds update with every AIFS run. Active storms are shown when there are any; otherwise In-Fa from October 2026 is the example'),
+    ]),
     ('7.4.1', '2026-12-23', [
         ('生成訊號只計算達到熱帶風暴強度（34 kt）的成員，赤道附近很弱的低壓不再列入',
          'The genesis signal counts only members that reach tropical-storm strength (34 kt); very weak lows near the equator no longer count'),
@@ -2527,6 +2562,8 @@ def generate_forecast_html(storms: list[dict], output_path: str,
         routes.append('genesis')
     if _archive:
         routes.append('archive')
+    if os.path.isdir(WEB3D_DIR):
+        routes.append('3d')
     routes.append('about')
 
     active_models = set()
@@ -3493,7 +3530,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 <div class="kicker" data-i18n="about.kicker">About</div>
                 <h2 class="page-title" data-i18n="about.title">How to read this site</h2>
                 <p class="page-lead" data-i18n="about.intro">AI and physics-based ensemble forecasts for Western Pacific tropical cyclones, redrawn in one style every 10–15 minutes beside the official forecasts from JTWC, JMA (Japan) and CWA (Taiwan). One model menu switches every chart to the same model.</p>
-                <ul class="about-tabs" data-i18n="about.tabs"><li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, 500 and 850 hPa maps), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li></ul>
+                <ul class="about-tabs" data-i18n="about.tabs"><li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, 500 and 850 hPa maps), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li><li><b>3D Beta</b> — three wind layers, ensemble tracks and cloud-top heights in 3D that you can rotate and play.</li></ul>
             </div>
             {_changelog_html()}
             <div class="about-grid">
@@ -3590,6 +3627,8 @@ def generate_forecast_html(storms: list[dict], output_path: str,
         nav_links.append(f'<a class="nav-link" href="#/genesis" data-route="genesis">{ICONS["genesis"]}<span data-i18n="nav.genesis">Genesis</span></a>')
     if _archive:
         nav_links.append(f'<a class="nav-link" href="#/archive" data-route="archive">{ICONS["archive"]}<span data-i18n="nav.archive">Archive</span></a>')
+    if '3d' in routes:
+        nav_links.append(f'<a class="nav-link" href="#/3d" data-route="3d">{ICONS["3d"]}<span>3D Beta</span></a>')
     nav_links.append(f'<a class="nav-link" href="#/about" data-route="about">{ICONS["about"]}<span data-i18n="nav.about">About</span></a>')
 
     bottom = [f'<a href="#/overview" data-route="overview">{ICONS["overview"]}<span data-i18n="nav.overview">Overview</span></a>']
@@ -3602,7 +3641,18 @@ def generate_forecast_html(storms: list[dict], output_path: str,
         bottom.append(f'<a href="#/genesis" data-route="genesis">{ICONS["genesis"]}<span data-i18n="nav.genesis">Genesis</span></a>')
     if _archive:
         bottom.append(f'<a href="#/archive" data-route="archive">{ICONS["archive"]}<span data-i18n="nav.archive">Archive</span></a>')
+    if '3d' in routes:
+        bottom.append(f'<a href="#/3d" data-route="3d">{ICONS["3d"]}<span>3D Beta</span></a>')
     bottom.append(f'<a href="#/about" data-route="about">{ICONS["about"]}<span data-i18n="nav.about">About</span></a>')
+
+    docs_dir = os.path.dirname(output_path) or '.'
+    view_3d = ''
+    if '3d' in routes:
+        # 內容（three.js、程式與資料）點開這一頁才載入，見 _JS 的 View3D
+        view_3d = f"""
+    <section class="view" data-view="3d" data-title-key="nav.3d">
+        <div id="v3d" class="v3d" data-src="{_write_3d_assets(docs_dir)}"><p class="v3d-wait" data-i18n="v3d.load">Loading the 3D view…</p></div>
+    </section>"""
 
     # 給前端腳本的資料（路由、主視覺參數、更新時間）
     joined_ids = " / ".join(track_ids)
@@ -3629,7 +3679,6 @@ def generate_forecast_html(storms: list[dict], output_path: str,
     }
     site_json = json.dumps(site_data, ensure_ascii=False).replace('</', '<\\/')
 
-    docs_dir = os.path.dirname(output_path) or '.'
     share_time = now_local.strftime('%m/%d %H:%M UTC%z').replace('+0800', '+8')
     # 樣式與腳本拆成獨立檔案、網址帶內容雜湊：每 10–15 分鐘重新整理時瀏覽器直接用快取，
     # 只有 HTML 本身重抓；改了產生器雜湊才會變。status.json 給頁面輪詢用：時間沒變就不重新整理。
@@ -3666,6 +3715,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
         d.setAttribute('data-theme', (saved === 'light' || saved === 'dark') ? saved : 'dark');
     }})();
     </script>
+    <script type="importmap">{{"imports":{{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}}}</script>
     <link rel="stylesheet" href="site.css?v={asset_ver}">
 </head>
 <body>
@@ -3699,6 +3749,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
 {"".join(storm_views)}
 {genesis_view}
 {archive_view}
+{view_3d}
 {about_view}
     </main>
 
@@ -4685,6 +4736,10 @@ footer { border-top: 1px solid var(--border); padding-top: 32px; margin-top: 12p
     .badge-cat, .badge-id, .badge-live, .badge-name { padding: 5px 9px; font-size: .72em; }
 }
 
+/* ── 3D Beta 頁：內容在 shadow DOM 裡（樣式見 web3d/shell.js），這裡只管外框與載入中的文字 ── */
+.v3d { margin: 12px 12px 0; }
+.v3d-wait { display: grid; place-items: center; min-height: max(calc(100svh - var(--header-h) - 32px), 660px); padding: 24px; text-align: center; border-radius: 28px; background: linear-gradient(#06101f, #0f2c4a); color: #a9bfd4; }
+
 /* ── 3D 地球（v4.1）：固定在整個頁面最底層，WebGL 載好才加 html.has-globe ──
    深色主題時地球一路跟著捲動當背景；淺色主題只在總覽的深色主視覺卡片裡出現，
    由 JS 用 clip-path 裁到 hero 的範圍（含圓角）。 */
@@ -5252,7 +5307,10 @@ footer { border-top: 0; padding: 0 24px 16px; margin-top: 24px; }
         left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
         border-radius: 30px; padding: 6px; box-shadow: var(--glass-spec), var(--shadow-lg);
     }
-    .bottom-nav a { border-radius: 24px; font-weight: 600; color: var(--text-2); }
+    .bottom-nav a { border-radius: 24px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+    /* 有颱風時共六格：窄螢幕縮小間距與字距，「生成潛勢」才不會折成兩行 */
+    .bottom-nav:has(a:nth-child(6)) { gap: 2px; }
+    .bottom-nav:has(a:nth-child(6)) a { padding-inline: 0; font-size: clamp(.6em, 2.95vw, .66em); }
     .bottom-nav a.active { color: var(--accent); background: var(--glass-hi); box-shadow: var(--glass-spec); }
     [data-theme="dark"] .bottom-nav a.active { color: #fff; background: rgba(255,255,255,.16); }
     .storm-hero { padding: 28px 24px; }
@@ -5473,6 +5531,9 @@ const I18N = {
     'nav.genesis':      'Genesis',
     'nav.about':        'About',
     'nav.archive':      'Archive',
+    'nav.3d':           '3D Beta',
+    'v3d.load':         'Loading the 3D view…',
+    'v3d.fail':         'The 3D view did not load. Check your connection and reload the page. It needs a recent Chrome, Safari or Firefox.',
     'arch.kicker':      'Past storms',
     'arch.title':       'Storm Archive',
     'arch.lead':        'Every storm this site has followed: the real JTWC track, how each model\'s forecasts changed run by run, and how far off they turned out to be. Pick a storm to open it.',
@@ -5764,7 +5825,7 @@ const I18N = {
     'about.kicker':     'About',
     'about.title':      'How to read this site',
     'about.intro':      'AI and physics-based ensemble forecasts for Western Pacific tropical cyclones, redrawn in one style every 10–15 minutes beside the official forecasts from JTWC, JMA (Japan) and CWA (Taiwan). One model menu switches every chart to the same model.',
-    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, 500 and 850 hPa maps), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li>',
+    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, 500 and 850 hPa maps), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li><li><b>3D Beta</b> — three wind layers, ensemble tracks and cloud-top heights in 3D that you can rotate and play.</li>',
     'about.prob':       'Probabilities on this site are the share of ensemble members that forecast an outcome — a measure of how much the models agree, not an official forecast probability. A deterministic run (AIFS-single, ECMWF HRES, AIGFS, GFS) is a single possible scenario.',
     'about.scale':      'Intensity categories',
     'about.reading':    'Reading the maps',
@@ -5815,6 +5876,9 @@ const I18N = {
     'nav.genesis':      '生成潛勢',
     'nav.about':        '說明',
     'nav.archive':      '歷史',
+    'nav.3d':           '3D Beta',
+    'v3d.load':         '載入 3D 畫面…',
+    'v3d.fail':         '3D 畫面載入失敗。請檢查網路，再重新整理頁面。需要較新的 Chrome、Safari 或 Firefox。',
     'arch.kicker':      '過往颱風',
     'arch.title':       '颱風歷史存檔',
     'arch.lead':        '本站追蹤過的每一顆颱風：JTWC 的實際路徑、各模式每一期的預報如何變化，以及最後誤差有多大。點一顆颱風打開。',
@@ -6106,7 +6170,7 @@ const I18N = {
     'about.kicker':     '說明',
     'about.title':      '如何閱讀本站',
     'about.intro':      '彙整 AI 與物理模式對西北太平洋熱帶氣旋的系集預報，每 10–15 分鐘以統一樣式重畫，並與 JTWC、日本氣象廳、中央氣象署的官方預報並列。上方的模式選單可以一次把所有圖切到同一個模式。',
-    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、500 與 850 hPa 高空圖）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與每一年颱風季的成績。</li>',
+    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、500 與 850 hPa 高空圖）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與每一年颱風季的成績。</li><li><b>3D Beta</b>：三層風場、系集路徑與雲頂高度的 3D 畫面，可以旋轉和播放。</li>',
     'about.prob':       '本站的「機率」是系集成員中有多少比例這樣預報，代表模式之間的一致程度，不是官方的機率預報；決定報（AIFS-single、ECMWF HRES、AIGFS、GFS）只是其中一種可能情境。',
     'about.scale':      '強度分級',
     'about.reading':    '圖面說明',
@@ -6258,6 +6322,7 @@ function applyLang(lang, save = true) {
     updateWords();
     $$('.player').forEach(el => players[el.dataset.animKey] && setPlayBtn(players[el.dataset.animKey]));
     updateTitle();
+    View3D.lang(currentLang);
     NavDrop.fit();                             // 中英文字寬不同，排不排得下要重算
     requestAnimationFrame(updateIndicators);   // 字寬變了，指示塊要重新量
     tickClock();
@@ -6396,6 +6461,7 @@ function parseHash() {
     if (archiveId()) return 'archive';
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     if (ROUTES.includes(h)) return h;
+    if (h.startsWith('3d/') && ROUTES.includes('3d')) return '3d';                      // #/3d/tracks、#/3d/clouds
     if (h.startsWith('archive/') && ROUTES.includes('archive')) return 'archive';      // 沒有這顆颱風：至少到歷史頁
     if (h === 'storm') return ROUTES.find(r => r.startsWith('storm/')) || 'overview';
     return 'overview';
@@ -6463,6 +6529,7 @@ function onViewShown(view) {
     scrollSpy();
     Hero.setActive(view.dataset.view === 'overview' && !Globe.ready);
     Globe.route(view.dataset.view);
+    View3D.route(view.dataset.view);
     updateWords();
     if (view.dataset.view === 'archive' && archSync) archSync();
     $$('.seg', view).forEach(seg => {
@@ -6491,6 +6558,7 @@ window.addEventListener('hashchange', () => {
     const route = parseHash(), same = route === currentRoute;
     show(route, false);                                  // 換頁時由 onViewShown 同步
     if (same && route === 'archive' && archSync) archSync();
+    if (same && route === '3d') View3D.route('3d');
 });
 
 // ── 滑動指示塊（頂部導覽列與模式分頁共用）─────────────────────────
@@ -7927,6 +7995,43 @@ const Hero = (function () {
 })();
 
 // ═════════════════════════════════════════════════════════════════
+//  3D Beta 頁：第一次點開才載入 web3d/view.js（three.js 與地球共用同一份），離開時暫停
+// ═════════════════════════════════════════════════════════════════
+const View3D = (function () {
+    const host = $('#v3d');
+    let api = null, loading = false, here = false;
+    const wantMode = () => (location.hash.match(/^#\/?3d\/(tracks|clouds)$/) || [])[1] || 'wind';
+    async function start() {
+        loading = true;
+        const wait = $('.v3d-wait', host);
+        try {
+            const m = await import(new URL(host.dataset.src, document.baseURI).href);
+            api = await m.mount(host, {
+                lang: currentLang, mode: wantMode(),
+                // 目前的畫面寫進網址，可以分享、重新整理
+                onMode: k => { if (here) history.replaceState(null, '', k === 'wind' ? '#/3d' : '#/3d/' + k); },
+            });
+            api.lang(currentLang);
+            if (!here) api.pause();
+        } catch (e) {
+            console.warn('[3D]', e);
+            if (!host.shadowRoot && wait) { wait.dataset.i18n = 'v3d.fail'; wait.textContent = t('v3d.fail'); }
+        }
+        loading = false;
+    }
+    return {
+        get open() { return here; },
+        lang(l) { if (api) api.lang(l); },
+        route(r) {
+            here = !!host && r === '3d';
+            if (!host) return;
+            if (!here) { if (api) api.pause(); return; }
+            if (api) { api.resume(); api.open(wantMode()); } else if (!loading && !host.shadowRoot) start();
+        },
+    };
+})();
+
+// ═════════════════════════════════════════════════════════════════
 //  3D 地球（v4.1，WebGL 背景）
 //  點陣陸地＋即時晨昏線、颱風雲系 shader、系集平均預報路徑、繞行的衛星。
 //  固定在頁面最底層，跟著捲動換位置／旋轉、跟著滑鼠微微偏轉。
@@ -8375,7 +8480,7 @@ const Globe = (function () {
                 const p = reduced() ? 0 : clamp01(scrollY / Math.max(1, docH));
                 T.x = .5 * hw; T.y = .08 * hv; T.z = -1.3;
                 T.extra += .3 * p;
-                T.op = dark ? (route.startsWith('storm/') ? .14 : .22) : 0;
+                T.op = !dark || route === '3d' ? 0 : route.startsWith('storm/') ? .14 : .22;   // 3D Beta 頁自己有 3D 畫面，地球停下來
             }
             return T;
         }
@@ -8510,11 +8615,12 @@ async function checkUpdate() {
         if (!r.ok) throw new Error(r.status);
         const j = await r.json();
         statusFails = 0;
-        if (j.updated && j.updated !== SITE.updatedIso) { reloadPage(); return; }
+        // 正在看 3D 頁就先不重新整理（會打斷旋轉與播放），離開後下一次檢查再更新
+        if (j.updated && j.updated !== SITE.updatedIso && !View3D.open) { reloadPage(); return; }
         REFRESH_AT = new Date(Date.now() + 2 * 60000);
     } catch (e) {
         statusFails++;
-        if (statusFails >= 2 && location.protocol.startsWith('http')) { reloadPage(); return; }
+        if (statusFails >= 2 && location.protocol.startsWith('http') && !View3D.open) { reloadPage(); return; }
         REFRESH_AT = nextRefresh(new Date());
     } finally {
         checking = false;
