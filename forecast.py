@@ -4473,6 +4473,7 @@ GENESIS_JSON = os.path.join(OUTPUT_DIR, 'genesis.json')
 GENESIS_SIGNALS: dict = {}          # {顯示名稱: genesis_signal() 的結果}，畫圖時順便算，main() 寫成 GENESIS_JSON
 GENESIS_MAP_EXTENT = (98, 162, 3, 52)
 GENESIS_SIGNAL_LAT = 30.0           # 生成點要在 30N 以南：中高緯度的低壓不是熱帶氣旋生成
+GENESIS_SIGNAL_KT = 34.0            # 要達到熱帶風暴強度：ECMWF 會追蹤赤道附近很弱的低壓，只看有沒有路徑會把它們都當成訊號
 # 各系集的成員數。潛勢檔只列得出有路徑的成員，拿檔裡的成員數當分母，沒訊號時比例會偏高
 GENESIS_N_MEMBERS = {'WN3-C': 64, 'WN2-C r2': 50, 'WN2-C r1': 50, 'GENC': 50, 'WN2-C 1000': 1000,
                      'AIFS-ENS': 51, 'ECMWF-ENS': 51, 'GEFS': 31}
@@ -4484,28 +4485,59 @@ def _is_observed_storm(tid: str) -> bool:
     return bool(m) and int(m.group(1)) < 70
 
 
+def _drop_tracked_copies(d: pd.DataFrame) -> pd.DataFrame:
+    """拿掉「其實是現行颱風」的未編號路徑，也拿掉現行颱風本身。d 要先依時間排好。
+
+    ECMWF 的檔案裡現行颱風會出現兩次：37W 從 0h 開始，另有一條 70W 從 6h 起在同一個位置（全部成員都有）。
+    追蹤器跟丟後重新編號的也一樣。同一個成員裡，生成點離現行颱風 CLUSTER_RELINK_MAX_KM 內、時間差在
+    CLUSTER_RELINK_MAX_GAP_H 內就當成同一顆；認出來的也加進比對，斷了又斷的才接得上。"""
+    obs = d['track_id'].map(_is_observed_storm)
+    if not obs.any():
+        return d
+    copies = set()
+    for sample, g in d[d['sample'].isin(d.loc[obs, 'sample'].unique())].groupby('sample'):
+        tracks = [(tid, t['lead_time_hours'].to_numpy(float), t['lat'].to_numpy(float), t['lon'].to_numpy(float))
+                  for tid, t in g.groupby('track_id', sort=False)]
+        seen = [t for t in tracks if _is_observed_storm(t[0])]
+        for new in sorted((t for t in tracks if not _is_observed_storm(t[0])), key=lambda t: t[1][0]):
+            for _, h, la, lo in seen:
+                k = int(np.abs(h - new[1][0]).argmin())
+                if (abs(h[k] - new[1][0]) <= CLUSTER_RELINK_MAX_GAP_H
+                        and _haversine_km(la[k], lo[k], new[2][0], new[3][0]) <= CLUSTER_RELINK_MAX_KM):
+                    copies.add((new[0], sample))
+                    seen.append(new)
+                    break
+    is_copy = pd.Series([k in copies for k in zip(d['track_id'], d['sample'])], index=d.index, dtype=bool)
+    return d[~obs & ~is_copy]
+
+
 def genesis_signal(df: pd.DataFrame, n_members: int) -> dict:
     """{'hits': 有預測新系統的成員數, 'n': 成員總數, 'share': 百分比}。
 
-    新系統＝還沒有編號、生成點在 100–180E 且 30N 以南、延續至少 CLUSTER_MIN_DURATION_H 小時、
-    而且有走進潛勢圖範圍的路徑；同一個成員預測好幾個也只算一次。"""
+    新系統＝不是正在追蹤的颱風、生成點在 100–180E 且 30N 以南、延續至少 CLUSTER_MIN_DURATION_H 小時、
+    在西北太平洋（100–180E）達到 GENESIS_SIGNAL_KT，而且有走進潛勢圖範圍的路徑；同一個成員預測好幾個也只算一次。"""
     need = {'track_id', 'sample', 'lat', 'lon', 'lead_time_hours'}
     n = max(n_members, int(df['sample'].nunique()) if 'sample' in df.columns else 0)
     hits = 0
     if need <= set(df.columns) and not df.empty:
         d = df.dropna(subset=['lat', 'lon', 'lead_time_hours']).copy()
         d['track_id'] = d['track_id'].astype(str)
-        d = d[~d['track_id'].map(_is_observed_storm)]
+        keys = ['track_id', 'sample']
+        d = _drop_tracked_copies(d.sort_values([*keys, 'lead_time_hours']))
         if not d.empty:
-            keys = ['track_id', 'sample']
+            wind = next((c for c in ('wind', 'maximum_sustained_wind_speed_knots') if c in d.columns), None)
+            if wind is None or d[wind].isna().all():
+                raise ValueError('沒有風速，無法判斷強度')
             d = _cut_extratropical(d, keys, 'lead_time_hours').sort_values([*keys, 'lead_time_hours'])
             d['lon360'] = d['lon'] % 360.0
             x0, x1, y0, y1 = GENESIS_MAP_EXTENT
             d['in_map'] = d['lon360'].between(x0, x1) & d['lat'].between(y0, y1)
+            d['wnp_kt'] = d[wind].where((d['lat'] >= 0) & d['lon360'].between(100, 180))
             g = d.groupby(keys)
             first = g[['lat', 'lon360']].first()
             ok = (first['lat'].between(0, GENESIS_SIGNAL_LAT) & first['lon360'].between(100, 180)
-                  & (g['lead_time_hours'].max() - g['lead_time_hours'].min() >= CLUSTER_MIN_DURATION_H) & g['in_map'].any())
+                  & (g['lead_time_hours'].max() - g['lead_time_hours'].min() >= CLUSTER_MIN_DURATION_H)
+                  & (g['wnp_kt'].max() >= GENESIS_SIGNAL_KT) & g['in_map'].any())
             hits = int(ok[ok].reset_index()['sample'].nunique())
     return {'hits': hits, 'n': n, 'share': round(hits * 100 / n, 1) if n else 0.0}
 
