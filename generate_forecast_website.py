@@ -1816,8 +1816,10 @@ def _load_archive(docs_dir: str) -> list[dict]:
                 fh.write(sd_html)
         except OSError:
             pass
-        # 預報趨勢圖（颱風消散前最後一版的複本）：每模式一個分頁，網頁點開時才載入
+        # 預報趨勢圖（颱風消散前最後一版的複本）：每模式一個分頁，網頁點開時才載入。
+        # 存檔裡的順序是「最後一輪還有的模式」在前，颱風減弱時模式陸續退出就會亂掉，所以一律照固定順序排
         trends = [(lbl, rel) for lbl, rel in (d.get('trends') or []) if os.path.exists(os.path.join(adir, rel))]
+        trends.sort(key=lambda t: ARCHIVE_MODEL_ORDER.index(t[0]) if t[0] in ARCHIVE_MODEL_ORDER else len(ARCHIVE_MODEL_ORDER))
         tpath = os.path.join(adir, f'{tid}_trend.html')
         if trends:
             track = f'arch-{tid}-trend'
@@ -2107,6 +2109,8 @@ CHANGELOG = [
          'New 3D Beta page: three wind layers, ensemble tracks and cloud-top heights in 3D. Rotate, play, and tap to read values'),
         ('風場跟著每一期 AIFS 更新；有颱風時顯示現行颱風，沒有時用 2026 年 10 月的 In-Fa 當範例',
          'Winds update with every AIFS run. Active storms are shown when there are any; otherwise In-Fa from October 2026 is the example'),
+        ('修正歷史頁的預報趨勢：每顆颱風的模式分頁都照同一個順序排',
+         'Fixed the Archive track trend charts: model tabs now follow the same order for every storm'),
     ]),
     ('7.4.1', '2026-12-23', [
         ('生成訊號只計算達到熱帶風暴強度（34 kt）的成員，赤道附近很弱的低壓不再列入',

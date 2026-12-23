@@ -300,6 +300,20 @@ def check_3d(html: str, docs: str) -> list[str]:
     return bad
 
 
+def check_archive_trends(docs: str) -> list[str]:
+    """歷史頁的預報趨勢：每顆颱風的模式分頁都照固定順序，存檔裡的模式一個不少。"""
+    bad = []
+    for path in sorted(glob.glob(os.path.join(docs, 'archive', 'WP*_trend.html'))):
+        tid = os.path.basename(path).split('_')[0]
+        frag = open(path, encoding='utf-8').read()
+        tabs = re.findall(r'class="model-tab-btn[^>]*data-model="([^"]+)"', frag)
+        panels = re.findall(r'class="model-panel"[^>]*data-model="([^"]+)"', frag)
+        saved = [lbl for lbl, _ in json.load(open(os.path.join(docs, 'archive', f'{tid}.json'), encoding='utf-8')).get('trends', [])]
+        if len(saved) > 1 and (tabs != [m for m in g.ARCHIVE_MODEL_ORDER if m in saved] or panels != tabs):
+            bad.append(f'{tid} 的模式順序不對：{tabs}')
+    return bad
+
+
 def check_fonts() -> list[str]:
     """圖裡用到的中文字，自帶的字型都要有，否則會畫成空心方塊。字型只收常用字，新增文字時由這裡把關。"""
     from matplotlib.ft2font import FT2Font
@@ -355,6 +369,7 @@ def main() -> int:
             bad += [f'[重建] {p}' for p in check_html(h, out, storms)]
             bad += [f'[手機圖] {p}' for p in check_phone_charts(out)]
             bad += [f'[3D] {p}' for p in check_3d(h, out)]
+            bad += [f'[歷史趨勢] {p}' for p in check_archive_trends(out)]
             print(f'[TEST] 重建 {len({s["track_id"] for s in storms})} 顆颱風、{len(storms)} 個模式項目，頁面 {len(h) // 1024} KB')
     for p in bad:
         print('FAIL:', p)
