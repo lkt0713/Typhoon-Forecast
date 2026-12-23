@@ -169,6 +169,55 @@ def rebuild_from_docs(src_docs: str, out_docs: str) -> list[dict]:
     return storms
 
 
+def check_new_year() -> list[str]:
+    """跨年：颱風編號的年份、逐年分開的校驗、生成訊號的歸組。"""
+    import json
+    from datetime import datetime, timezone
+    import pandas as pd
+    import noaa_atcf as na
+    problems = []
+    jan = datetime(2027, 1, 1, 0, tzinfo=timezone.utc)
+    for num, want in ((32, 'WP322026'), (1, 'WP012027')):        # 跨年的 32 號仍是 2026 的；1 號才是新的一年
+        line = f'WP, {num}, 2027010100, 03, AIGF, 024, 150N, 1400E, 60, 980'
+        got = set(na.parse_atcf(line, 0, jan)['track_id'])
+        if got != {want}:
+            problems.append(f'2027-01-01 的 {num} 號颱風被編成 {got}，應為 {want}')
+    t0 = pd.Timestamp('2026-11-24T00:00Z')
+    day = pd.Timedelta(days=1)
+    sigs = [(t0, 5.5, 155.0, False), (t0 + day, 6.0, 152.0, False), (t0 + day, 6.0, 109.0, True)]    # 前兩個是同一個系統
+    n = [len(x) for x in g._genesis_systems(sigs)]
+    if sorted(n) != [1, 2]:
+        problems.append(f'生成訊號歸組錯誤：{n}')
+    with tempfile.TemporaryDirectory() as tmp:
+        adir = os.path.join(tmp, 'archive'); os.makedirs(adir)
+        def season(tid, km):
+            cell = {str(h): [km, 9] for h in (24, 48, 72, 96, 120)}
+            return {'all': {'homog': {'WN3-C': cell}, 'all': {'WN3-C': cell}},
+                    'storms': [{'id': tid, 'name': tid, 'last': tid, 'h': {'72': {'WN3-C': [km, 9]}}}]}
+        with open(os.path.join(adir, '_season.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'det': [], 'years': {'2026': season('WP312026', 111), '2027': season('WP012027', 222)}}, fh)
+        g._load_archive(tmp)
+        got = [y for y, _ in g._SEASON_YEARS]
+        if got != ['2027', '2026']:
+            problems.append(f'逐年颱風季 {got}，應為 2027、2026')
+        for (y, fn), own, other in zip(g._SEASON_YEARS, ('222', '111'), ('111', '222')):
+            h = open(os.path.join(adir, fn), encoding='utf-8').read()
+            if f'>{own}<' not in h or f'>{other}<' in h:
+                problems.append(f'{y} 年的校驗混到別年')
+    return problems
+
+
+def check_phone_charts(docs: str) -> list[str]:
+    """手機會藏起 .sc-desk：每張折線圖都要有對應的 .sc-phone，否則手機上只剩圖例。"""
+    problems = []
+    for fn in [os.path.join(docs, 'index.html')] + glob.glob(os.path.join(docs, 'frag', '*.html')) + glob.glob(os.path.join(docs, 'archive', '*.html')):
+        h = open(fn, encoding='utf-8').read()
+        d, p = h.count('class="sc-desk"'), h.count('class="sc-phone"')
+        if d != p:
+            problems.append(f'{os.path.basename(fn)} 有 {d} 張桌機折線圖、{p} 張手機折線圖')
+    return problems
+
+
 def main() -> int:
     bad = []
     if g.CHANGELOG[0][0] != g.SITE_VERSION:                     # 改版號時記得補更新內容
@@ -183,6 +232,7 @@ def main() -> int:
                 bad.append(f'[空站] 缺 {marker}')
         bad += [f'[空站] {p}' for p in check_html(h, empty, [])]
         bad += [f'[換日線] {p}' for p in check_dateline()]
+        bad += [f'[跨年] {p}' for p in check_new_year()]
 
         # 2. 用 docs/ 重建目前的網站
         src = os.path.join(ROOT, 'docs')
@@ -198,6 +248,7 @@ def main() -> int:
             storms = rebuild_from_docs(src, out)
             h = open(os.path.join(out, 'index.html'), encoding='utf-8').read()
             bad += [f'[重建] {p}' for p in check_html(h, out, storms)]
+            bad += [f'[手機圖] {p}' for p in check_phone_charts(out)]
             print(f'[TEST] 重建 {len({s["track_id"] for s in storms})} 顆颱風、{len(storms)} 個模式項目，頁面 {len(h) // 1024} KB')
     for p in bad:
         print('FAIL:', p)

@@ -2360,7 +2360,7 @@ def _obs_motion(o: pd.DataFrame, i) -> tuple[float, float] | None:
 def compute_scorecard() -> dict:
     """模式成績單：{範圍: 各指標的 {'all': {model: {lead: [...]}}, 'homog': {...}}}。
 
-    範圍為 track_id，或 '_all'（所有颱風合計）。'all' 用各模式全部校驗得到的預報；
+    範圍為 track_id、'_y2026'（該年編號的所有颱風）或 '_all'（歷年所有颱風合計）。'all' 用各模式全部校驗得到的預報；
     'homog' 是同質樣本：同一颱風、同一起報時間、同一預報時數上，這顆颱風有出現的
     模式全部都有預報才算進來。各模式碰到的情境相同，平均誤差才能直接比較。
 
@@ -2537,8 +2537,10 @@ def compute_scorecard() -> dict:
         return None if pd.isna(w) else ('typhoon' if float(w) >= 64 else 'weak')
 
     card = {}
-    for scope in sorted({r[0] for r in recs}) + (['_all'] if recs else []):
-        rs = recs if scope == '_all' else [r for r in recs if r[0] == scope]
+    years = sorted({r[0][-4:] for r in recs})      # WP312026 → 2026；跨年的颱風算在編號的那一年
+    for scope in sorted({r[0] for r in recs}) + [f'_y{y}' for y in years] + (['_all'] if recs else []):
+        rs = (recs if scope == '_all' else [r for r in recs if r[0][-4:] == scope[2:]] if scope.startswith('_y')
+              else [r for r in recs if r[0] == scope])
         rx = [r for r in rs if r[5] is not None]
         ri = [r for r in rs if r[7] is not None]
         hx, hi = _homog(rx), _homog(ri)
@@ -2546,12 +2548,13 @@ def compute_scorecard() -> dict:
                        'at': {'all': _signed(rx, 5), 'homog': _signed(hx, 5)},
                        'ct': {'all': _signed(rx, 6), 'homog': _signed(hx, 6)},
                        'int': {'all': _intensity(ri), 'homog': _intensity(hi)}}
-        if scope == '_all':
-            # 分階段（所有颱風合計）：轉向前／後、起報時已是颱風／還不是；各自算同質樣本
+        if scope.startswith('_'):
+            # 分階段（多顆颱風合計）：轉向前／後、起報時已是颱風／還不是；各自算同質樣本
             card[scope]['phase'] = {
                 key: _track(_homog([r for r in rs if fn(r) == key]))
                 for key, fn in (('pre', _phase), ('post', _phase), ('weak', _init_class), ('typhoon', _init_class))}
-            card[scope]['phase_n'] = {'recurved': sorted(t for t, v in recurve.items() if v is not None)}
+            card[scope]['phase_n'] = {'recurved': sorted(t for t, v in recurve.items()
+                                                         if v is not None and scope in ('_all', f'_y{t[-4:]}'))}
         # 官方預報彼此比的同質樣本（成績單的官方區與校驗表的官方列用）：至少兩家才有比的意義
         if len({r[1] for r in rs if r[1] in OFFICIAL_AGENCIES}) >= 2:
             ox = _homog(rx, True)
@@ -3690,7 +3693,7 @@ def update_storm_archive(storms: list, card: dict) -> None:
     det_models = {s.get('det_name') for s in storms if s.get('det_name')}
     trends = _archive_trends(storms)
     fnames = sorted(os.listdir(fdir)) if os.path.isdir(fdir) else []
-    season = []      # 本季校驗總表（歷史頁「本季至今」）：每顆颱風 48／72 小時同質樣本的路徑誤差
+    season = []      # 逐年校驗總表（歷史頁「2026 年颱風季」）：每顆颱風 48／72 小時同質樣本的路徑誤差
     for oname in sorted(os.listdir(odir)):
         if not oname.endswith('.csv'):
             continue
@@ -3761,11 +3764,13 @@ def update_storm_archive(storms: list, card: dict) -> None:
         season.append({'id': tid, 'name': data.get('name'), 'first': data.get('first'), 'last': data.get('last'),
                        'active': data['active'], 'peak': data.get('peak'),
                        'h': {str(h): {m: v for m, d in hom.items() if (v := d.get(h) or d.get(str(h)))} for h in (48, 72)}})
-    # 所有颱風合計的成績單＋每顆颱風的誤差：網頁的「本季至今」用
+    # 每一年：該年所有颱風合計的成績單＋每顆颱風的誤差。分年存，跨年後才不會把去年的颱風算進今年
     try:
         with open(os.path.join(ARCHIVE_DIR, '_season.json'), 'w', encoding='utf-8') as fh:
-            json.dump({'all': card.get('_all') or {}, 'det': sorted(det_models),
-                       'storms': sorted(season, key=lambda e: e.get('last') or '')},
+            json.dump({'det': sorted(det_models),
+                       'years': {y: {'all': card.get(f'_y{y}') or {},
+                                     'storms': sorted((e for e in season if e['id'][-4:] == y), key=lambda e: e.get('last') or '')}
+                                 for y in sorted({e['id'][-4:] for e in season})}},
                       fh, separators=(',', ':'), ensure_ascii=False)
     except OSError as e:
         print(f"[ARCHIVE] 警告: 寫入 _season.json 失敗: {e}")
@@ -4625,7 +4630,7 @@ def cluster_large_ensemble_tracks(df: pd.DataFrame) -> tuple[list[dict], list[tu
 
 
 GENESIS_LOG = os.path.join(ARCHIVE_DIR, '_genesis_log.json')
-GENESIS_LOG_MAX_RUNS = 400      # 約 100 天（每天 4 報）
+GENESIS_LOG_MAX_RUNS = 1600     # 約 400 天（每天 4 報）：要蓋得住整個颱風季，季末才對得回季初的颱風
 
 
 def log_genesis_clusters(clusters: list, init_dt, n_total: int, model_name: str) -> None:

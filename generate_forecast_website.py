@@ -7,7 +7,7 @@ import pandas as pd  # type: ignore
 from datetime import datetime, timedelta, timezone
 
 # 網站版號，顯示在頁首語言切換鈕右邊。改版時只動這裡 —— HTML 由 f-string 取值。
-SITE_VERSION = "7.2.0"
+SITE_VERSION = "7.2.1"
 
 # 與 forecast.py 的 COLOR_MAP 同一組色票（灰→藍→綠→琥珀→橘→紅→紫），
 # 網頁上的字卡顏色才會跟地圖上的點對得起來。改色時兩邊要一起改。
@@ -57,6 +57,7 @@ KNOWN_MODELS = [
     ('AIGFS', 'NOAA', 'AIGEFS + AIGFS'),
     ('GFS', 'NOAA', 'GEFS + GFS'),
 ]
+STORM_ONLY_MODELS = {'AIGFS'}      # 沒有生成潛勢產品（forecast.py 的 genesis_png 是 None），只在有颱風時才有輸出
 
 
 # 與 forecast.py 的 ss_category 相同；刻意重複而不匯入，
@@ -361,14 +362,17 @@ def _score_get(card: dict, m: str, ld: int):
 
 
 def _score_heat(rel: float) -> str:
-    """0（最好）→ 1（最差）：綠 → 黃 → 紅。"""
-    stops = [(0.0, (46, 158, 91)), (0.5, (224, 180, 58)), (1.0, (217, 70, 58))]
+    """0（最好）→ 1（最差）：綠 → 黃 → 紅。一律配深色字（SCORE_INK），整段色階對比都在 5:1 以上。"""
+    stops = [(0.0, (62, 176, 108)), (0.5, (228, 186, 70)), (1.0, (232, 98, 84))]
     rel = min(max(rel, 0.0), 1.0)
     for (a, ca), (b, cb) in zip(stops, stops[1:]):
         if rel <= b:
             t = (rel - a) / (b - a)
             return '#%02x%02x%02x' % tuple(round(x + (y - x) * t) for x, y in zip(ca, cb))
-    return '#d9463a'
+    return '#e86254'
+
+
+SCORE_INK = '#0B1724'       # 校驗表色塊上的字
 
 
 def _score_groups(models: list, det_names: set, sample: str = 'homog') -> list:
@@ -472,9 +476,7 @@ def _score_table(card: dict, order: list[str], det_names: set, metric: str = 'tr
                 else:
                     tag = ' · ★' if mag(v) == lo else (f' · +{(mag(v) - lo) / lo * 100:.0f}%' if lo > 0 else '')
                 bg = _score_heat(rel)
-                r_, g_, b_ = (int(bg[i:i + 2], 16) for i in (1, 3, 5))
-                fg = '#16324F' if 0.299 * r_ + 0.587 * g_ + 0.114 * b_ > 150 else '#fff'
-                cells.append(f'<td style="background:{bg};color:{fg};">{fmt(v[0])}'
+                cells.append(f'<td style="background:{bg};color:{SCORE_INK};">{fmt(v[0])}'
                              f'<span class="eta">n={n}{extra(v)}{tag}</span></td>')
             name_cls = 'c-name c-detname' if m in det_names else 'c-name'
             rows.append(f'<tr><td class="{name_cls}">{_esc(m)}</td>{"".join(cells)}</tr>')
@@ -757,7 +759,8 @@ def _spark_svg(winds: list, color: str = 'var(--cat)') -> str:
 
 
 def _season_trend_chart(storms: list, det: set, h: int = 72) -> str:
-    """本季每顆颱風的 72 小時路徑誤差（同質樣本），一個模式一條線；圖例可點（沿用 .score-chart）。"""
+    """一季裡每顆颱風的 72 小時路徑誤差（同質樣本），一個模式一條線；圖例可點（沿用 .score-chart）。
+    桌機寬版與手機窄版各畫一張，CSS 依螢幕寬度只顯示一張。"""
     rows = [s for s in storms if (s.get('h') or {}).get(str(h))]
     if len(rows) < 2:
         return ''
@@ -765,42 +768,57 @@ def _season_trend_chart(storms: list, det: set, h: int = 72) -> str:
     models += sorted({m for s in rows for m in s['h'][str(h)]} - set(models) - set(OFFICIAL_MODELS))
     if not models:
         return ''
-    W, H, L, Rm, T, B = 900, 300, 52, 44, 12, 40
-    top = max(v[0] for s in rows for m in models if (v := s['h'][str(h)].get(m))) * 1.1 or 1.0
+    vals = {m: [(i, s['h'][str(h)][m]) for i, s in enumerate(rows) if s['h'][str(h)].get(m)] for m in models}
+    # 突顯最準的三個模式：各颱風相對最好者的倍數取平均（與 _score_chart 同一種算法），模式不到五個時不淡化
+    best = {}
+    for p in vals.values():
+        for i, v in p:
+            if v[1] >= SCORE_MIN_N:
+                best[i] = min(best.get(i, 1e9), v[0])
+    rank = [(sum(rel) / len(rel), m) for m, p in vals.items()
+            if (rel := [v[0] / max(best[i], 1.0) for i, v in p if v[1] >= SCORE_MIN_N])]
+    lit = {m for _, m in sorted(rank)[:3]} if len(rank) >= 5 else set()
+    top = max(v[0] for p in vals.values() for _, v in p) * 1.1 or 1.0
     step = next(st for st in (25, 50, 100, 200, 500, 1000) if top / st <= 8)
     ymax = (int(top // step) + 1) * step
-    x = lambda i: L + (i / max(len(rows) - 1, 1)) * (W - L - Rm)
-    y = lambda e: T + (ymax - e) / ymax * (H - T - B)
-    g = []
-    for k in range(0, ymax + 1, step):
-        g.append(f'<line x1="{L}" x2="{W - Rm}" y1="{y(k):.1f}" y2="{y(k):.1f}" style="stroke:var(--border)"/>'
-                 f'<text x="{L - 6}" y="{y(k) + 4:.1f}" text-anchor="end" font-size="11" style="fill:var(--text-2)">{k}</text>')
-    for i, s in enumerate(rows):
-        lbl = (s.get('name') or s['id'])[:10]
-        g.append(f'<text x="{x(i):.1f}" y="{H - 14}" text-anchor="middle" font-size="11" style="fill:var(--text-2)">{_esc(lbl)}</text>')
-    for m in models:
-        c = SCORE_COLORS.get(m, '#9AA6B2')
-        dash = ' stroke-dasharray="6 4"' if m in det else ''
-        pts = [(i, s['h'][str(h)][m]) for i, s in enumerate(rows) if s['h'][str(h)].get(m)]
-        if not pts:
-            continue
-        path = ' '.join(f'{x(i):.1f},{y(v[0]):.1f}' for i, v in pts)
-        dots = ''.join(f'<circle cx="{x(i):.1f}" cy="{y(v[0]):.1f}" r="3.6" fill="{c if v[1] >= SCORE_MIN_N else "none"}" stroke="{c}" stroke-width="1.6">'
-                       f'<title>{_esc(m)} · {_esc(rows[i].get("name") or rows[i]["id"])} · {v[0]:.0f} km · n={v[1]}</title></circle>' for i, v in pts)
-        g.append(f'<g class="sc-line" data-m="{_esc(m)}"><polyline points="{path}" fill="none" stroke="{c}" stroke-width="2.2"{dash}/>{dots}</g>')
-    legend = ''.join(f'<button type="button" class="sc-key" data-m="{_esc(m)}"><i style="background:{SCORE_COLORS.get(m, "#9AA6B2")}'
-                     f'{";opacity:.55" if m in det else ""}"></i>{_esc(m)}</button>' for m in models)
-    return (f'<div class="score-chart"><div class="sc-axis" data-i18n="season.chart.y">{h} h mean track error (km), homogeneous sample, by storm</div>'
-            f'<svg class="sc-desk" viewBox="0 0 {W} {H}" role="img"><g>{"".join(g)}</g></svg>'
+
+    def draw(W, H, fs, lw, cls):
+        L, Rm, T, B = int(fs * 4.6), int(fs * 3.4), 12, int(fs * 3)
+        x = lambda i: L + (i / max(len(rows) - 1, 1)) * (W - L - Rm)
+        y = lambda e: T + (ymax - e) / ymax * (H - T - B)
+        g = []
+        for k in range(0, ymax + 1, step):
+            g.append(f'<line x1="{L}" x2="{W - Rm}" y1="{y(k):.1f}" y2="{y(k):.1f}" style="stroke:var(--border)"/>'
+                     f'<text x="{L - 6}" y="{y(k) + fs * 0.36:.1f}" text-anchor="end" font-size="{fs}" style="fill:var(--text-2)">{k}</text>')
+        # 颱風多的時候名字會擠在一起：每隔幾顆標一個，最後一顆一定標
+        every = max(1, -(-len(rows) // max(2, int((W - L - Rm) // (fs * 6)) + 1)))
+        for i, s in enumerate(rows):
+            if (len(rows) - 1 - i) % every == 0:
+                g.append(f'<text x="{x(i):.1f}" y="{H - fs}" text-anchor="middle" font-size="{fs}" style="fill:var(--text-2)">'
+                         f'{_esc((s.get("name") or s["id"])[:10])}</text>')
+        for m, p in vals.items():
+            if not p:
+                continue
+            c = SCORE_COLORS.get(m, '#9AA6B2')
+            dash = ' stroke-dasharray="6 4"' if m in det else ''
+            path = ' '.join(f'{x(i):.1f},{y(v[0]):.1f}' for i, v in p)
+            dots = ''.join(f'<circle cx="{x(i):.1f}" cy="{y(v[0]):.1f}" r="{lw * 1.65:.1f}" fill="{c if v[1] >= SCORE_MIN_N else "none"}" stroke="{c}" stroke-width="{lw * 0.75:.1f}">'
+                           f'<title>{_esc(m)} · {_esc(rows[i].get("name") or rows[i]["id"])} · {v[0]:.0f} km · n={v[1]}</title></circle>' for i, v in p)
+            g.append(f'<g class="sc-line{" on" if m in lit else ""}" data-m="{_esc(m)}"><polyline points="{path}" fill="none" stroke="{c}" stroke-width="{lw}"{dash}/>{dots}</g>')
+        return f'<svg class="{cls}" viewBox="0 0 {W} {H}" role="img" aria-label="{h} h mean track error by storm (km)">{"".join(g)}</svg>'
+    legend = ''.join(f'<button type="button" class="sc-key{" on" if m in lit else ""}" data-m="{_esc(m)}"><i style="background:{SCORE_COLORS.get(m, "#9AA6B2")}'
+                     f'{";opacity:.55" if m in det else ""}"></i>{_esc(m)}</button>' for m in models if vals[m])
+    return (f'<div class="score-chart{" solo" if lit else ""}"><div class="sc-axis" data-i18n="season.chart.y">{h} h mean track error (km), homogeneous sample, by storm</div>'
+            f'{draw(900, 300, 11, 2.2, "sc-desk")}{draw(420, 300, 15, 2.8, "sc-phone")}'
             f'<div class="sc-legend">{legend}</div>'
             f'<p class="sc-tip" data-i18n="score.legend.tip">The three most accurate models are highlighted. Tap a model in the legend to show only that line; tap it again to show all.</p></div>')
 
 
-_SEASON_FRAG = False
+_SEASON_YEARS: list = []      # [(年份, 片段檔名)]，新的在前；_archive_index 寫好片段後填
 
 
-def _phase_block(card_all: dict, det: set) -> str:
-    """本季校驗依情境拆開：轉向前／轉向後（實況由西行轉東行的時刻切）、起報時已是颱風／還不是。
+def _phase_block(card_all: dict, det: set, year: str = '') -> str:
+    """一季的校驗依情境拆開：轉向前／轉向後（實況由西行轉東行的時刻切）、起報時已是颱風／還不是。
     每個情境一個分頁，表格與主成績單相同（同質樣本的路徑誤差）。"""
     ph = (card_all or {}).get('phase') or {}
     keys = [('pre', 'season.ph.pre', 'Before recurvature'), ('post', 'season.ph.post', 'After recurvature'),
@@ -808,7 +826,7 @@ def _phase_block(card_all: dict, det: set) -> str:
     keys = [k for k in keys if ph.get(k[0])]
     if not keys:
         return ''
-    track = 'arch-season-phase'
+    track = f'arch-season-phase{year}'
     tabs = ''.join(f'<button class="model-tab-btn{" active" if i == 0 else ""}" role="tab" aria-selected="{"true" if i == 0 else "false"}" '
                    f'data-track="{track}" data-model="{k}" data-i18n="{ik}">{txt}</button>' for i, (k, ik, txt) in enumerate(keys))
     panels = ''.join(f'<div class="model-panel" data-track="{track}" data-model="{k}"{"" if i == 0 else " style=\"display:none;\""}>'
@@ -824,11 +842,26 @@ GENESIS_HIT_KM = 500        # 生成訊號與實際生成點的距離上限
 GENESIS_HIT_H = 48          # 生成訊號時間與實際生成時間的差上限（小時）
 GENESIS_MIN_SHARE = 10      # 至少這麼多 % 的成員才算一個訊號
 GENESIS_FA_SHARE = 20       # 假警報統計只看這麼多 % 以上的訊號
+GENESIS_SAME_KM = 1000      # 兩報的訊號生成點在這個距離內、時間在 GENESIS_SAME_H 內，算同一個系統
+GENESIS_SAME_H = 72
 
 
-def _genesis_verif_block(docs_dir: str) -> str:
+def _genesis_systems(sigs: list) -> list:
+    """把連續好幾報對同一個系統的訊號歸成一組：[(生成時間, lat, lon, 有沒有命中)] → [[...], ...]。
+    只要跟組內任一個訊號夠近就併進去；一個訊號同時接得上兩組時，兩組合併。"""
+    groups: list = []
+    for g in sorted(sigs, key=lambda x: x[0]):
+        near = [grp for grp in groups if any(
+            _km(g[1], g[2], o[1], o[2]) <= GENESIS_SAME_KM and abs((g[0] - o[0]).total_seconds()) <= GENESIS_SAME_H * 3600
+            for o in grp)]
+        groups = [grp for grp in groups if not any(grp is n for n in near)] + [[g] + [o for n in near for o in n]]
+    return groups
+
+
+def _genesis_verif_block(docs_dir: str, year: str) -> str:
     """生成訊號對照：大系集每一報的未命名群 vs 後來真的生成的颱風（歷史存檔的第一筆實況）。
-    每顆颱風：最早在幾天前就有訊號、訊號最高的成員比例；另算假警報（發出後 7 天內沒有颱風生成的訊號）。"""
+    每顆颱風：最早在幾天前就有訊號、訊號最高的成員比例；開始記錄之前就生成的颱風沒得比，不列進表裡，只說有幾顆。
+    另算假警報：同一個系統連續幾報的訊號只算一次，生成時間過了 7 天附近仍沒有颱風的才算。只看 year 那一年的。"""
     def _ts(x):
         t = pd.Timestamp(x)
         return t.tz_localize('UTC') if t.tzinfo is None else t.tz_convert('UTC')
@@ -841,7 +874,7 @@ def _genesis_verif_block(docs_dir: str) -> str:
         return (f'<h4 class="arch-sub" data-i18n="season.gen">Genesis signals</h4>'
                 f'<p class="map-note" data-i18n="season.gen.pending">Collecting data: the genesis clusters of the 1000-member ensemble are logged from each run and will be compared with the storms that actually form.</p>')
     # 實際生成：歷史存檔第一筆實況
-    storms = []
+    all_storms: list = []
     adir = os.path.join(docs_dir, 'archive')
     for fn in sorted(os.listdir(adir)):
         if fn.endswith('.json') and not fn.startswith('_'):
@@ -852,7 +885,11 @@ def _genesis_verif_block(docs_dir: str) -> str:
                 continue
             if d.get('obs'):
                 o = d['obs'][0]
-                storms.append({'id': d.get('id') or fn[:-5], 'name': d.get('name'), 't': _ts(o[0]), 'lat': o[1], 'lon': o[2] % 360})
+                all_storms.append({'id': d.get('id') or fn[:-5], 'name': d.get('name'), 't': _ts(o[0]), 'lat': o[1], 'lon': o[2] % 360})
+    since = min(_ts(r['init']) for r in runs)
+    mine = [s for s in all_storms if s['id'][-4:] == year]
+    storms = [s for s in mine if s['t'] > since]
+    n_before = len(mine) - len(storms)
     rows = []
     for s in storms:
         best = None
@@ -876,34 +913,38 @@ def _genesis_verif_block(docs_dir: str) -> str:
         rows.append((s, best))
     # 假警報：訊號的生成時間已過了 7 天，附近卻沒有任何颱風生成
     now = pd.Timestamp.now(tz='UTC')
-    fa = total = 0
+    sigs = []
     for r in runs:
         for c in r.get('clusters') or []:
             if c.get('named') or r.get('n', 0) <= 0 or c['members'] * 100 / r['n'] < GENESIS_FA_SHARE:
                 continue
             gv = _ts(c['gen_valid'])
-            if (now - gv).total_seconds() < 7 * 86400:
+            if (now - gv).total_seconds() < 7 * 86400 or str(gv.year) != year:
                 continue
-            total += 1
             hit = any(_km(s['lat'], s['lon'], c['lat'], c['lon'] % 360) <= GENESIS_HIT_KM
-                      and abs((s['t'] - gv).total_seconds()) / 3600 <= 3 * 24 for s in storms)
-            fa += 0 if hit else 1
+                      and abs((s['t'] - gv).total_seconds()) / 3600 <= 3 * 24 for s in all_storms)
+            sigs.append((gv, c['lat'], c['lon'] % 360, hit))
+    systems = _genesis_systems(sigs)
+    total, fa = len(systems), sum(not any(o[3] for o in g) for g in systems)
     trs = ''.join(
-        f'<tr><td class="c-name">{_esc(s.get("name") or s["id"])}<span class="eta">{s["id"]}</span></td>'
+        f'<tr><td class="c-name">{_esc(s.get("name") or s["id"])}{f'<span class="eta">{s["id"]}</span>' if s.get("name") else ""}</td>'
         f'<td class="mono">{s["t"]:%m/%d %H}Z</td>'
-        + (f'<td style="background:#2e9e5b;color:#fff;">{b[0]:.1f} d<span class="eta">{b[1]:.0f}% · {b[2][5:13].replace("T", " ")}Z</span></td>'
+        + (f'<td style="background:{_score_heat(0)};color:{SCORE_INK};">{b[0]:.1f} d<span class="eta">{b[1]:.0f}% · {b[2][5:13].replace("T", " ")}Z</span></td>'
            if b else '<td class="c-low">—</td>')
         + '</tr>' for s, b in rows)
     table = (f'<div class="city-table-wrap"><table class="city-table gen-table"><thead><tr>'
              f'<th data-i18n="season.gen.storm">Storm</th><th data-i18n="season.gen.formed">First JTWC fix</th>'
              f'<th data-i18n="season.gen.lead">Earliest signal<span class="eta" data-i18n="season.gen.lead.sub">days ahead · share · run</span></th>'
              f'</tr></thead><tbody>{trs}</tbody></table></div>') if rows else ''
-    fa_txt = (f'<p class="map-note" data-i18n="season.gen.fa" data-i18n-fa="{fa}" data-i18n-total="{total}">False alarms: {fa} of {total} signals '
-              f'with at least {GENESIS_FA_SHARE}% of members had no storm form within 500 km and 3 days.</p>' if total else '')
+    before = (f'<p class="map-note" data-i18n="season.gen.before" data-i18n-n="{n_before}" data-i18n-d="{since:%Y/%m/%d}">{n_before} storms formed before '
+              f'these signals were first recorded ({since:%Y/%m/%d}), so they cannot be compared.</p>' if n_before else '')
+    fa_txt = (f'<p class="map-note" data-i18n="season.gen.fa" data-i18n-fa="{fa}" data-i18n-total="{total}" data-i18n-sig="{len(sigs)}">False alarms: '
+              f'{fa} of {total} systems predicted by the 1000-member ensemble had no storm form within 500 km and 3 days (signals with at least {GENESIS_FA_SHARE}% of members; '
+              f'{len(sigs)} signals, counting repeated runs of the same system once).</p>' if total else '')
     return (f'<h4 class="arch-sub" data-i18n="season.gen">Genesis signals</h4>'
-            f'<p class="map-note" data-i18n="season.gen.note">For each storm: the earliest run of the 1000-member ensemble in which an unnamed genesis cluster '
-            f'(at least {GENESIS_MIN_SHARE}% of members) formed within {GENESIS_HIT_KM} km and ±{GENESIS_HIT_H} h of where and when the storm actually appeared.</p>'
-            + table + fa_txt)
+            + (f'<p class="map-note" data-i18n="season.gen.note">For each storm: the earliest run of the 1000-member ensemble in which an unnamed genesis cluster '
+            f'(at least {GENESIS_MIN_SHARE}% of members) formed within {GENESIS_HIT_KM} km and ±{GENESIS_HIT_H} h of where and when the storm actually appeared.</p>' if rows else '')
+            + table + before + fa_txt)
 
 # JTWC 還沒命名時用數字英文當名字（THIRTYONE、TWENTY-SEVEN…）；命名事件就是名字從這種變成真名
 _NUMBER_WORDS = re.compile(r'^(ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|THIRTEEN|FOURTEEN|FIFTEEN|'
@@ -1062,7 +1103,7 @@ def _mine_panel(sec_id: str, tracks_json: str) -> str:
 
 
 def _intensity_bias_chart(tid: str, models: list, card_all: dict, info: dict) -> str:
-    """強度分頁：各模式的系集平均強度、扣掉該模式本季平均偏差後的修正線，以及 JTWC 官方預報。
+    """強度分頁：各模式的系集平均強度、扣掉該模式平均偏差後的修正線，以及 JTWC 官方預報。
     偏差來自所有颱風同質樣本的強度校驗（＋＝預報太強），各時數之間線性內插、24 小時以內按比例縮小。"""
     ib = ((card_all or {}).get('int') or {}).get('homog') or {}
     jt = [(p[3], p[2]) for p in (info.get('jtwc_fc') or []) if p and p[3] is not None and p[2] is not None and 0 < p[3] <= 120]
@@ -1089,39 +1130,45 @@ def _intensity_bias_chart(tid: str, models: list, card_all: dict, info: dict) ->
                     return b0 + (b1 - b0) * (h - x0) / (x1 - x0)
             return bs[-1]
         corr = [(h, k - bias_at(h)) for h, k in raw]
-        W, H, L, Rm, T, B = 900, 300, 52, 16, 12, 34
         allk = [k for _, k in raw] + [k for _, k in corr] + [k for _, k in jt] + ([now] if now is not None else [])
         ymax = (int(max(allk) * 1.15 // 10) + 1) * 10
-        x = lambda h: L + h / 120 * (W - L - Rm)
-        y = lambda k: T + (ymax - k) / ymax * (H - T - B)
-        g = []
-        for k in range(0, ymax + 1, 20):
-            g.append(f'<line x1="{L}" x2="{W - Rm}" y1="{y(k):.1f}" y2="{y(k):.1f}" style="stroke:var(--border)"/>'
-                     f'<text x="{L - 6}" y="{y(k) + 4:.1f}" text-anchor="end" font-size="11" style="fill:var(--text-2)">{k}</text>')
-        for h in range(0, 121, 24):
-            g.append(f'<text x="{x(h):.1f}" y="{H - 12}" text-anchor="middle" font-size="11" style="fill:var(--text-2)">{h} h</text>')
-        for kt, lbl in ((34, 'TS'), (64, 'Cat1'), (83, 'Cat2'), (96, 'Cat3'), (113, 'Cat4'), (137, 'Cat5')):
-            if kt < ymax:
-                g.append(f'<line x1="{L}" x2="{W - Rm}" y1="{y(kt):.1f}" y2="{y(kt):.1f}" stroke="#9AA6B2" stroke-width=".8" stroke-dasharray="2 5"/>'
-                         f'<text x="{W - Rm - 2}" y="{y(kt) - 3:.1f}" text-anchor="end" font-size="10" style="fill:var(--text-2)">{lbl}</text>')
         c = SCORE_COLORS.get(name, '#9AA6B2')
-        g.append('<polyline points="' + ' '.join(f'{x(h):.1f},{y(k):.1f}' for h, k in raw) + f'" fill="none" stroke="{c}" stroke-width="2.4" opacity=".75"/>')
-        g.append('<polyline points="' + ' '.join(f'{x(h):.1f},{y(k):.1f}' for h, k in corr) + f'" fill="none" stroke="{c}" stroke-width="3" stroke-dasharray="7 5"/>')
-        for h, k in jt:
-            g.append(f'<circle cx="{x(h):.1f}" cy="{y(k):.1f}" r="4.5" fill="#DC2626" stroke="#fff" stroke-width="1.2"><title>JTWC +{h:.0f} h · {k:.0f} kt</title></circle>')
-        if jt:
-            g.append('<polyline points="' + ' '.join(f'{x(h):.1f},{y(k):.1f}' for h, k in sorted(jt)) + '" fill="none" stroke="#DC2626" stroke-width="1.4" opacity=".7"/>')
-        if now is not None:
-            g.append(f'<circle cx="{x(0):.1f}" cy="{y(now):.1f}" r="4.5" fill="#fff" stroke="#DC2626" stroke-width="1.6"><title>JTWC now · {now:.0f} kt</title></circle>')
+
+        def draw(W, H, fs, k_lw, cls):
+            """fs 字級、k_lw 線寬倍率；桌機寬版與手機窄版各畫一張。"""
+            L, Rm, T, B = int(fs * 4.2), int(fs * 1.6), 12, int(fs * 3)
+            x = lambda h: L + h / 120 * (W - L - Rm)
+            y = lambda k: T + (ymax - k) / ymax * (H - T - B)
+            line = lambda pts: ' '.join(f'{x(h):.1f},{y(k):.1f}' for h, k in pts)
+            g = []
+            for k in range(0, ymax + 1, 20):
+                g.append(f'<line x1="{L}" x2="{W - Rm}" y1="{y(k):.1f}" y2="{y(k):.1f}" style="stroke:var(--border)"/>'
+                         f'<text x="{L - 6}" y="{y(k) + fs * 0.36:.1f}" text-anchor="end" font-size="{fs}" style="fill:var(--text-2)">{k}</text>')
+            for h in range(0, 121, 24):
+                g.append(f'<text x="{x(h):.1f}" y="{H - fs}" text-anchor="middle" font-size="{fs}" style="fill:var(--text-2)">{h} h</text>')
+            for kt, lbl in ((34, 'TS'), (64, 'Cat1'), (83, 'Cat2'), (96, 'Cat3'), (113, 'Cat4'), (137, 'Cat5')):
+                if kt < ymax:
+                    g.append(f'<line x1="{L}" x2="{W - Rm}" y1="{y(kt):.1f}" y2="{y(kt):.1f}" stroke="#9AA6B2" stroke-width=".8" stroke-dasharray="2 5"/>'
+                             f'<text x="{W - Rm - 2}" y="{y(kt) - 3:.1f}" text-anchor="end" font-size="{fs - 1}" style="fill:var(--text-2)">{lbl}</text>')
+            g.append(f'<polyline points="{line(raw)}" fill="none" stroke="{c}" stroke-width="{2.4 * k_lw:.1f}" opacity=".75"/>')
+            g.append(f'<polyline points="{line(corr)}" fill="none" stroke="{c}" stroke-width="{3 * k_lw:.1f}" stroke-dasharray="7 5"/>')
+            for h, k in jt:
+                g.append(f'<circle cx="{x(h):.1f}" cy="{y(k):.1f}" r="{4.5 * k_lw:.1f}" fill="#DC2626" stroke="#fff" stroke-width="1.2"><title>JTWC +{h:.0f} h · {k:.0f} kt</title></circle>')
+            if jt:
+                g.append(f'<polyline points="{line(sorted(jt))}" fill="none" stroke="#DC2626" stroke-width="{1.4 * k_lw:.1f}" opacity=".7"/>')
+            if now is not None:
+                g.append(f'<circle cx="{x(0):.1f}" cy="{y(now):.1f}" r="{4.5 * k_lw:.1f}" fill="#fff" stroke="#DC2626" stroke-width="1.6"><title>JTWC now · {now:.0f} kt</title></circle>')
+            return (f'<svg class="{cls}" viewBox="0 0 {W} {H}" role="img" aria-label="{_esc(name)}: ensemble-mean and bias-corrected maximum wind (kt)">'
+                    f'{"".join(g)}</svg>')
         btxt = ' · '.join(f'{ld} h {b:+.0f} kt (n={n})' for ld, b, n in bias_pts)
         panels.append(
             f'<div class="model-panel" data-track="{_esc(tid)}-ibias" data-model="{_esc(name)}"{"" if not panels else " style=\"display:none;\""}>'
             f'<div class="score-chart"><div class="sc-axis" data-i18n="ibias.y">Max sustained wind (kt) · 0–120 h</div>'
-            f'<svg class="sc-desk" viewBox="0 0 {W} {H}" role="img">{"".join(g)}</svg>'
+            f'{draw(900, 300, 11, 1.0, "sc-desk")}{draw(420, 300, 15, 1.25, "sc-phone")}'
             f'<div class="sc-legend"><span><i style="background:{c};opacity:.75"></i><span data-i18n="ibias.raw">Ensemble mean</span></span>'
             f'<span><i style="background:{c};height:3px;border-top:3px dashed {c};background:none"></i><span data-i18n="ibias.corr">Bias-corrected</span></span>'
             f'<span><i style="background:#DC2626"></i>JTWC</span></div></div>'
-            f'<p class="map-note ibias-bias"><span data-i18n="ibias.biasline">This model\'s mean intensity bias this season (all storms, homogeneous sample; + too strong):</span> {btxt}</p>'
+            f'<p class="map-note ibias-bias"><span data-i18n="ibias.biasline">This model\'s mean intensity bias so far (all archived storms, homogeneous sample; + too strong):</span> {btxt}</p>'
             f'</div>')
         names.append(name)
     if not panels:
@@ -1724,34 +1771,40 @@ def _load_archive(docs_dir: str) -> list[dict]:
                     'n': sum(len(v) for v in fc.values()), 'models': len(fc),
                     'spark': _spark_svg([r[3] for r in d['obs']])})
     out.sort(key=lambda e: e['last'] or '', reverse=True)
-    # 本季至今：所有颱風合計的成績單＋每顆颱風的 72 小時誤差（forecast.update_storm_archive 寫的 _season.json）
-    global _SEASON_FRAG
-    _SEASON_FRAG = False
+    # 逐年的颱風季：該年所有颱風合計的成績單＋每顆颱風的 72 小時誤差（forecast.update_storm_archive 寫的 _season.json）。
+    # 一年一個片段；最新一年沿用原本的檔名，舊的年份檔名後面加年份
+    _SEASON_YEARS.clear()
     try:
         with open(os.path.join(adir, '_season.json'), encoding='utf-8') as fh:
-            season = json.load(fh)
+            season = json.load(fh) or {}
     except (OSError, ValueError):
-        season = None
-    if season and (season.get('all') or {}).get('homog'):
-        det = SCORE_DET_NAMES | set(season.get('det') or [])
-        n_st = len([s for s in season.get('storms') or [] if (s.get('h') or {}).get('72')])
-        frag = (f'<p class="map-note" data-i18n="season.note" data-i18n-n="{n_st}">Every verified forecast this season, all storms together, '
-                f'scored against the JTWC warning positions; {n_st} storms so far.</p>'
-                + _season_trend_chart(season.get('storms') or [], det)
+        season = {}
+    years = season.get('years') or {}
+    if not years and season.get('storms'):       # 改版前的格式：沒有分年，整份算在最後一顆颱風的年份
+        years = {season['storms'][-1]['id'][-4:]: {'all': season.get('all'), 'storms': season['storms']}}
+    years = {y: d for y, d in years.items() if ((d or {}).get('all') or {}).get('homog')}
+    det = SCORE_DET_NAMES | set(season.get('det') or [])
+    edir = os.path.join(docs_dir, 'export')
+    for k, y in enumerate(sorted(years, reverse=True)):
+        d, sfx = years[y], f'_{y}' if k else ''
+        n_st = len([e for e in d.get('storms') or [] if (e.get('h') or {}).get('72')])
+        frag = (f'<p class="map-note" data-i18n="season.note" data-i18n-n="{n_st}" data-i18n-y="{y}">Every verified forecast of the {y} season, all storms together, '
+                f'scored against the JTWC warning positions. Storms: {n_st}.</p>'
+                + _season_trend_chart(d.get('storms') or [], det)
                 + f'<h4 class="arch-sub" data-i18n="season.table">All storms · error by lead time</h4>'
-                + _score_block('arch-season', [('allst', season['all'])], ARCHIVE_MODEL_ORDER, det)
-                + _phase_block(season['all'], det)
-                + _genesis_verif_block(docs_dir))
-        edir = os.path.join(docs_dir, 'export')
+                + _score_block(f'arch-season{sfx}', [('allst', d['all'])], ARCHIVE_MODEL_ORDER, det)
+                + _phase_block(d['all'], det, sfx)
+                + _genesis_verif_block(docs_dir, y))
         os.makedirs(edir, exist_ok=True)
-        srows = list(_verif_rows('all_storms', season['all']))
-        if srows and _csv(os.path.join(edir, 'season_verification.csv'),
+        srows = list(_verif_rows(f'{y}_season', d['all']))
+        if srows and _csv(os.path.join(edir, f'season_verification{sfx}.csv'),
                           ['scope', 'sample', 'metric', 'model', 'lead_h', 'value', 'n', 'abs_error'], srows):
-            frag += _dl_row([('export/season_verification.csv', 'Season verification CSV')])
+            frag += _dl_row([(f'export/season_verification{sfx}.csv', f'{y} season verification CSV')])
+        fn = f'_season_score{sfx}.html'
         try:
-            with open(os.path.join(adir, '_season_score.html'), 'w', encoding='utf-8') as fh:
+            with open(os.path.join(adir, fn), 'w', encoding='utf-8') as fh:
                 fh.write(frag)
-            _SEASON_FRAG = True
+            _SEASON_YEARS.append((y, fn))
         except OSError:
             pass
     return out
@@ -1945,6 +1998,20 @@ CAVEAT_INTENSITY = "Read the intensities here as a trend, not as a forecast of p
 # 新版本加在最前面；第一筆的版本號必須等於 SITE_VERSION（tests/test_site.py 會檢查）。
 # 每點是 (中文, English)，寫給使用者看：說「看得到什麼」，不寫檔名與程式細節。
 CHANGELOG = [
+    ('7.2.1', '2026-12-23', [
+        ('手機上補回兩張看不到的圖：歷史頁的各颱風 72 小時誤差、強度分頁的偏差修正後強度',
+         'Two charts that were missing on phones are back: 72 h error by storm in the Archive, and bias-corrected intensity'),
+        ('手機橫放時，歷史頁的颱風季校驗不再整塊空白',
+         'The season verification in the Archive no longer stays blank on a phone held sideways'),
+        ('歷史頁的每顆颱風有自己的網址，可以分享、重新整理、按上一頁；颱風結束後，以前分享的颱風頁連結會帶到它的歷史存檔',
+         'Each storm in the Archive has its own link you can share, refresh and go back from; old links to a storm page now lead to its archive once the storm has ended'),
+        ('歷史頁的校驗改成依年份分開，卡片的日期加上年份',
+         'Archive verification is now split by year, and the cards show the year'),
+        ('生成訊號對照：同一個系統連續幾報只算一次，開始記錄之前就生成的颱風另外註明',
+         'Genesis signals: repeated runs of the same system count once, and storms that formed before recording began are noted separately'),
+        ('校驗表的字改成深色、對比更高；說明頁的模式清單說明為什麼有的模式這次沒有產出',
+         'Darker, higher-contrast text in the verification tables; the model list on About explains why a model has no output'),
+    ]),
     ('7.2.0', '2026-11-09', [
         ('分頁列和小目錄合成一條（小目錄變成「區塊」下拉）；概況的海洋熱含量、風切、駛流場收成三張可展開的小卡，頁面短很多',
          'The tab bar and mini-index merge into one bar (the index becomes a Section menu); ocean heat, shear and steering on Summary collapse into three expandable tiles, so the page is much shorter'),
@@ -2458,11 +2525,18 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 </div>
             </a>"""
 
+    # 沒有生成潛勢產品的模式只在有颱風時才有輸出：沒颱風時不亮綠燈，要說明是正常的
+    def _idle_note(name):
+        if name in active_models:
+            return ''
+        k, txt = (('models.stormonly', 'Runs only when a storm is active') if name in STORM_ONLY_MODELS and not infos
+                  else ('models.off', 'No output in this run'))
+        return f'<div class="model-idle" data-i18n="{k}">{txt}</div>'
     model_cards = "".join(f"""
                 <div class="model-card reveal{' on' if name in active_models else ''}">
-                    <div class="model-name">{_esc(name)}<span class="model-state" title=""></span></div>
+                    <div class="model-name">{_esc(name)}<span class="model-state" aria-hidden="true"></span></div>
                     <div class="model-org">{_esc(org)}</div>
-                    <div class="model-desc">{_esc(desc)}</div>
+                    <div class="model-desc">{_esc(desc)}</div>{_idle_note(name)}
                 </div>""" for name, org, desc in KNOWN_MODELS)
 
     # 首頁只放主視覺（每顆颱風一列，整列連到颱風頁）與生成潛勢；以前的跑馬燈、標語與颱風卡片
@@ -2901,7 +2975,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 '&nbsp;·&nbsp; RI = intensifying ≥ 30 kt within 24 h &nbsp;·&nbsp; Amber line = deterministic run (AIFS / ECMWF / AIGFS / GFS)',
                 f"{track_id} Intensity Forecast")
 
-        # ── 偏差修正強度線：系集平均 − 該模式本季平均偏差，對照 JTWC 官方預報
+        # ── 偏差修正強度線：系集平均 − 該模式平均偏差，對照 JTWC 官方預報
         ibias_html = ""
         _ib = _intensity_bias_chart(key_prefix, models, _card_m.get('scorecard_all') if _card_m else {}, info)
         if _ib:
@@ -2916,9 +2990,9 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 {_ib}
                 <p class="map-note" data-i18n="note.ibias">
                     Solid line = this model's ensemble-mean maximum wind &nbsp;·&nbsp; Dashed = the same curve with the model's mean intensity bias
-                    from this season's verification removed (all storms, homogeneous sample; the bias at each lead is interpolated, and scaled down toward 0 h)
+                    removed (from every archived storm, homogeneous sample; the bias at each lead is interpolated, and scaled down toward 0 h)
                     &nbsp;·&nbsp; Red = the JTWC official forecast &nbsp;·&nbsp; A simple first-order correction: it fixes the systematic weak bias of coarse models,
-                    not their timing or structure errors, and the sample is still small early in the season
+                    not their timing or structure errors, and the sample is still small
                 </p>
             </div>"""
             plume_html += ibias_html
@@ -3176,6 +3250,12 @@ def generate_forecast_html(storms: list[dict], output_path: str,
     if _archive:
         def _md(iso):
             return f"{iso[5:7]}/{iso[8:10]}" if iso else '?'
+
+        def _span(e):       # 2026/11/06–11/11；跨年的兩邊都寫年份
+            a, b = e['first'], e['last']
+            if not a or not b:
+                return f'{_md(a)}–{_md(b)}'
+            return f"{a[:4]}/{_md(a)}–{b[:4] + '/' if b[:4] != a[:4] else ''}{_md(b)}"
         cards = []
         for e in _archive:
             cat = ss_category(e['peak']) if e['peak'] is not None else 'Unknown'
@@ -3183,18 +3263,37 @@ def generate_forecast_html(storms: list[dict], output_path: str,
             cards.append(
                 f'<button type="button" class="arch-card" data-arch="{_esc(e["id"])}" style="--cat:{CAT_COLOR_MAP[cat]}">'
                 f'<span class="arch-top"><span class="arch-name storm-name">{_esc(e["name"] or e["id"])}</span>{live}</span>'
-                f'<span class="arch-meta mono">{_esc(e["id"])} · {_md(e["first"])}–{_md(e["last"])}</span>'
+                f'<span class="arch-meta mono"><span>{_esc(e["id"])}</span><span>{_span(e)}</span></span>'
                 f'<span class="arch-meta"><span class="badge-cat" style="background:{CAT_COLOR_MAP[cat]};color:{CAT_TEXT_MAP[cat]}">{cat}</span>'
                 f' <span class="mono">{e["peak"] if e["peak"] is not None else "–"} kt</span>'
                 f' · <span data-i18n="arch.inits" data-i18n-n="{e["n"]}">{e["n"]} forecasts</span></span>'
                 f'{e.get("spark", "")}'
                 f'</button>')
+        # 卡片依編號的年份分組；只有一年時不放年份標題（卡片上的日期已經帶年份）
+        by_year: dict = {}
+        for e, c in zip(_archive, cards):
+            by_year.setdefault(e['id'][-4:], []).append(c)
+        cards_html = ''.join((f'<h3 class="arch-year mono">{y}</h3>' if len(by_year) > 1 else '')
+                             + f'<div class="arch-grid reveal">{"".join(cs)}</div>'
+                             for y, cs in sorted(by_year.items(), reverse=True))
         season_html = ''
-        if _SEASON_FRAG:
+        if _SEASON_YEARS:
+            y0 = _SEASON_YEARS[0][0]
+            frag_box = lambda fn: (f'<div class="lazy-frag" data-src="archive/{fn}"><p class="map-note frag-state" '
+                                   f'data-i18n="frag.loading">Loading…</p></div>')
+            if len(_SEASON_YEARS) == 1:
+                body = frag_box(_SEASON_YEARS[0][1])
+            else:
+                body = _model_tabs('arch-season-year', [y for y, _ in _SEASON_YEARS]) + ''.join(
+                    f'<div class="model-panel" data-track="arch-season-year" data-model="{y}"'
+                    f'{"" if k == 0 else " style=\"display:none;\""}>{frag_box(fn)}</div>'
+                    for k, (y, fn) in enumerate(_SEASON_YEARS))
+            title = (f'<span data-i18n="season.title" data-i18n-y="{y0}">{y0} season</span>' if len(_SEASON_YEARS) == 1
+                     else '<span data-i18n="season.titles">Season by season</span>')
             season_html = f"""
             <div class="panel reveal" id="sec-season">
-                <div class="panel-header"><span class="panel-icon">📊</span><span data-i18n="season.title">Season so far</span></div>
-                <div class="lazy-frag" data-src="archive/_season_score.html"><p class="map-note frag-state" data-i18n="frag.loading">Loading…</p></div>
+                <div class="panel-header"><span class="panel-icon">📊</span>{title}</div>
+                {body}
             </div>"""
         archive_view = f"""
     <section class="view" data-view="archive" data-title-key="nav.archive">
@@ -3204,7 +3303,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 <h2 class="page-title" data-i18n="arch.title">Storm Archive</h2>
                 <p class="page-lead" data-i18n="arch.lead">Every storm this site has followed: the real JTWC track, how each model's forecasts changed run by run, and how far off they turned out to be.</p>
             </div>
-            <div class="arch-grid reveal">{"".join(cards)}</div>
+            {cards_html}
             <div class="panel arch-detail" hidden>
                 <div class="panel-header"><span class="panel-icon">🗂️</span><span class="arch-title"></span></div>
                 <div class="arch-showdown"></div>
@@ -3230,7 +3329,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 <div class="kicker" data-i18n="about.kicker">About</div>
                 <h2 class="page-title" data-i18n="about.title">How to read this site</h2>
                 <p class="page-lead" data-i18n="about.intro">AI and physics-based ensemble forecasts for Western Pacific tropical cyclones, redrawn in one style every 10–15 minutes beside the official forecasts from JTWC, JMA (Japan) and CWA (Taiwan). One model menu switches every chart to the same model.</p>
-                <ul class="about-tabs" data-i18n="about.tabs"><li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, steering flow), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and season-to-date scores.</li></ul>
+                <ul class="about-tabs" data-i18n="about.tabs"><li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, steering flow), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li></ul>
             </div>
             {_changelog_html()}
             <div class="about-grid">
@@ -3467,7 +3566,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 <a href="https://www.hycom.org/" class="footer-link" target="_blank" rel="noopener"
                    data-i18n="footer.link7">🌊 HYCOM</a>
             </div>
-            <div class="footer-copy" data-i18n="footer.copy">© 2026 Pillar's Weather Site · Made by Pillar · Not for operational use</div>
+            <div class="footer-copy" data-i18n="footer.copy" data-i18n-y="{now_local:%Y}">© {now_local:%Y} Pillar's Weather Site · Made by Pillar · Not for operational use</div>
         </div>
     </footer>
 
@@ -3898,6 +3997,7 @@ html[lang^="zh"] .brand-text h1 { letter-spacing: .05em; }
 .model-name { display:flex; align-items:center; justify-content:space-between; font-weight: 800; font-size: 1.05em; }
 .model-org { margin-top: 6px; font-size: .78em; color: var(--accent); font-weight: 700; }
 .model-desc { margin-top: 2px; font-size: .78em; color: var(--text-3); }
+.model-idle { margin-top: 6px; font-size: .78em; color: var(--text-2); }
 .model-state { width:9px; height:9px; border-radius:50%; background: var(--border); display:inline-block; }
 .model-card.on .model-state, .model-state.on { background: var(--ok); box-shadow: 0 0 0 3px rgba(31,169,126,.2); animation: pulse-green 2.2s ease-in-out infinite; }
 @keyframes pulse-green { 0%,100% { box-shadow: 0 0 0 2px rgba(31,169,126,.25); } 50% { box-shadow: 0 0 0 6px rgba(31,169,126,.05); } }
@@ -4031,8 +4131,9 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
 .track-map .tm-msg { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 1000; padding: 7px 14px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: .85em; font-weight: 600; pointer-events: none; white-space: nowrap; }
 .track-map .tm-map { height: min(68vh, 560px); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
 .score-table td { font-weight: 750; }
-.score-table td.c-low { background: var(--surface-2); color: var(--text-2); opacity: .55; font-weight: 600; }
+.score-table td.c-low { background: none; color: var(--text-2); font-weight: 500; box-shadow: inset 0 0 0 1px var(--border); }
 .score-table td.c-detname { color: #E8963A; }
+:root[data-theme="light"] .score-table td.c-detname { color: #A34A05; }
 .score-table td.c-ref { background: var(--surface-2); color: var(--text); }
 .score-chart { margin: 4px 0 14px; }
 .score-chart svg { width: 100%; height: auto; display: block; }
@@ -4041,8 +4142,9 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
 .score-chart .sc-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .score-chart .sc-key { background: none; border: 0; padding: 2px 0; font: inherit; color: inherit; cursor: pointer; border-radius: 6px; }
 .score-chart .sc-key:hover { color: var(--text); }
-.score-chart.solo .sc-key { opacity: .45; }
-.score-chart.solo .sc-key.on { opacity: 1; color: var(--text); font-weight: 600; }
+/* 淡化的是色塊不是字：沒被選的模式名稱仍要看得清楚 */
+.score-chart.solo .sc-key:not(.on) i { opacity: .35 !important; }
+.score-chart.solo .sc-key.on { color: var(--text); font-weight: 700; }
 .score-chart .sc-line { transition: opacity .25s; }
 .score-chart.solo .sc-line { opacity: .2; }
 .score-chart.solo .sc-line.on { opacity: 1; }
@@ -4057,14 +4159,14 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
     .score-chart .sc-key { padding: 5px 2px; }
     .score-chart .sc-tip { display: block; }
 }
-.city-table th .eta { display: block; font-size: .78em; font-weight: 500; opacity: .75; }
+.city-table th .eta { display: block; font-size: .78em; font-weight: 500; }
 /* 決定報：外框＋琥珀字，不用實心色塊，免得跟 60–70% 的橘色機率格混淆 */
 .city-table td.c-det { background: var(--surface-2); color: #E8963A; box-shadow: inset 0 0 0 2px #B45309; }
 .city-table tr.grp td { text-align: left; background: none; color: var(--text); font-weight: 800;
     padding: 12px 6px 6px; border-bottom: 1px solid var(--border); }
 .city-table tr.grp:first-child td { padding-top: 2px; }
 .city-table tr.grp small { margin-left: 10px; color: var(--text-2); font-weight: 500; font-size: .86em; }
-.city-table td .eta { display: block; font-size: .78em; font-weight: 500; opacity: .85; }
+.city-table td .eta { display: block; font-size: .78em; font-weight: 550; }
 .model-label { display:inline-block; font-weight: 800; font-size:.82em; padding: 6px 12px; border-radius: 8px; background: var(--accent-lo); color: var(--accent); margin-bottom: 14px; }
 
 /* 模式分頁：滑動的底色指示塊 */
@@ -4086,7 +4188,8 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
 .off-table td.c-off { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .score-more { margin: 28px 0 10px; font-size: 1em; font-weight: 750; }
 /* ── 颱風歷史存檔 ── */
-.arch-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 18px 0 22px; }
+.arch-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 12px; margin: 18px 0 22px; }
+.arch-year { margin: 22px 0 -6px; font-size: 1.05em; font-weight: 750; color: var(--text-2); }
 .arch-card { position:relative; display:flex; flex-direction:column; gap: 7px; text-align:left; padding: 16px 18px 15px; border: 1px solid var(--border); border-top: 3px solid var(--cat); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; transition: border-color .2s, transform .2s, box-shadow .2s; }
 .arch-card:hover { border-color: var(--cat); transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .arch-card.active { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
@@ -4094,6 +4197,7 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
 .arch-name { font-size: 1.35em; font-weight: 800; letter-spacing: -.01em; }
 /* baseline：中英數字混排時各段字型的上下高度不同，置中會讓「130 kt」和「289 筆預報」高低不一 */
 .arch-meta { color: var(--text-2); font-size: .82em; display:flex; align-items:baseline; gap: 6px; flex-wrap: wrap; }
+.arch-meta.mono { gap: 2px 10px; white-space: nowrap; }
 .arch-meta .badge-cat { padding: 3px 8px; font-size: .9em; }
 .arch-live { font-size: .7em; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--bg); background: var(--accent); padding: 3px 7px; border-radius: 6px; }
 .arch-detail { scroll-margin-top: calc(var(--header-h) + 20px); }
@@ -5190,6 +5294,8 @@ const I18N = {
     'sec.models.kicker':'Sources',
     'sec.models':       'Forecast models',
     'models.on':        'Output in this run',
+    'models.off':       'No output in this run',
+    'models.stormonly': 'Runs only when a storm is active',
     'tile.open':        'Open full forecast →',
     'genesis.teaser':   'Where might the next storm form? Explore ensemble genesis signals from {n} models.',
     'genesis.open':     'Explore outlook →',
@@ -5254,14 +5360,15 @@ const I18N = {
     'season.gen.formed': 'First JTWC fix',
     'season.gen.lead':  'Earliest signal',
     'season.gen.lead.sub': 'days ahead · share · run',
-    'season.gen.fa':    'False alarms: {fa} of {total} signals with at least 20% of members had no storm form within 500 km and 3 days.',
+    'season.gen.fa':    'False alarms: {fa} of {total} systems predicted by the 1000-member ensemble had no storm form within 500 km and 3 days (signals with at least 20% of members; {sig} signals, counting repeated runs of the same system once).',
+    'season.gen.before': '{n} storms formed before these signals were first recorded ({d}), so they cannot be compared.',
     'sub.ibias':        'Bias-corrected',
     'panel.ibias':      'Bias-corrected intensity',
     'ibias.y':          'Max sustained wind (kt) · 0–120 h',
     'ibias.raw':        'Ensemble mean',
     'ibias.corr':       'Bias-corrected',
-    'ibias.biasline':   'This model\'s mean intensity bias this season (all storms, homogeneous sample; + too strong):',
-    'note.ibias':       'Solid line = this model\'s ensemble-mean maximum wind &nbsp;·&nbsp; Dashed = the same curve with the model\'s mean intensity bias from this season\'s verification removed (all storms, homogeneous sample; the bias at each lead is interpolated, and scaled down toward 0 h) &nbsp;·&nbsp; Red = the JTWC official forecast &nbsp;·&nbsp; A simple first-order correction: it fixes the systematic weak bias of coarse models, not their timing or structure errors, and the sample is still small early in the season',
+    'ibias.biasline':   'This model\'s mean intensity bias so far (all archived storms, homogeneous sample; + too strong):',
+    'note.ibias':       'Solid line = this model\'s ensemble-mean maximum wind &nbsp;·&nbsp; Dashed = the same curve with the model\'s mean intensity bias removed (from every archived storm, homogeneous sample; the bias at each lead is interpolated, and scaled down toward 0 h) &nbsp;·&nbsp; Red = the JTWC official forecast &nbsp;·&nbsp; A simple first-order correction: it fixes the systematic weak bias of coarse models, not their timing or structure errors, and the sample is still small',
     'sub.tw':           'Taiwan',
     'panel.tw':         'Taiwan by county · when the center may pass nearby',
     'tw.col.county':    'County',
@@ -5297,8 +5404,9 @@ const I18N = {
     'mine.col.wind':    'Wind then',
     'note.mine':        'Computed in your browser from every ensemble member\'s track, nothing is sent anywhere &nbsp;·&nbsp; Chance = share of members whose center passes within 110 km (the same 1° rule as the strike maps) &nbsp;·&nbsp; Closest approach and timing are medians over all members; wind is the median member intensity at that moment &nbsp;·&nbsp; This is the chance of the center coming near, not of damaging winds: a Cat 3 passing 100 km away is still dangerous, and model intensities run weak',
     'dl.label':         'Download:',
-    'season.title':     'Season so far',
-    'season.note':      'Every verified forecast this season, all storms together, scored against the JTWC warning positions; {n} storms so far.',
+    'season.title':     '{y} season',
+    'season.titles':    'Season by season',
+    'season.note':      'Every verified forecast of the {y} season, all storms together, scored against the JTWC warning positions. Storms: {n}.',
     'season.chart.y':   '72 h mean track error (km), homogeneous sample, by storm',
     'season.table':     'All storms · error by lead time',
     'sum.verif':        'See Verification →',
@@ -5426,7 +5534,7 @@ const I18N = {
     'about.kicker':     'About',
     'about.title':      'How to read this site',
     'about.intro':      'AI and physics-based ensemble forecasts for Western Pacific tropical cyclones, redrawn in one style every 10–15 minutes beside the official forecasts from JTWC, JMA (Japan) and CWA (Taiwan). One model menu switches every chart to the same model.',
-    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, steering flow), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and season-to-date scores.</li>',
+    'about.tabs':       '<li><b>Top of a storm page</b> — current wind, pressure and movement, Taiwan and Japan risk, what changed since the last run, and an interactive map with a time slider.</li><li><b>Summary</b> — satellite loop, the environment (ocean heat, wind shear, steering flow), official forecasts, and Taiwan landfall, city and county probabilities.</li><li><b>Track</b> — model comparison, ensemble maps, animation and run-to-run trend.</li><li><b>Strike</b> — wind radii, strike probability by area and period, and the risk at your own location.</li><li><b>Intensity</b> — intensity forecast and a bias-corrected line.</li><li><b>Verification</b> — track, along-/cross-track and intensity errors for every model.</li><li><b>Archive</b> — every past storm with its real track, report card, downloads and scores for each season.</li>',
     'about.prob':       'Probabilities on this site are the share of ensemble members that forecast an outcome — a measure of how much the models agree, not an official forecast probability. A deterministic run (AIFS-single, ECMWF HRES, AIGFS, GFS) is a single possible scenario.',
     'about.scale':      'Intensity categories',
     'about.reading':    'Reading the maps',
@@ -5449,7 +5557,7 @@ const I18N = {
     'footer.link6':     '🌊 Copernicus Marine (CMEMS)',
     'footer.link7':     '🌊 HYCOM',
     'footer.link8':     '🛰️ Himawari-9 (NOAA Open Data)',
-    'footer.copy':      "© 2026 Pillar's Weather Site · Made by Pillar · Not for operational use",
+    'footer.copy':      "© {y} Pillar's Weather Site · Made by Pillar · Not for operational use",
     'lb.close':         'Close',
     'img.broken':       'Image unavailable',
     'rel.now':          'just now',
@@ -5512,6 +5620,8 @@ const I18N = {
     'sec.models.kicker':'資料來源',
     'sec.models':       '預報模式',
     'models.on':        '本次有產出',
+    'models.off':       '本次沒有產出',
+    'models.stormonly': '只在有颱風時執行',
     'tile.open':        '查看完整預報 →',
     'genesis.teaser':   '下一個颱風可能在哪裡生成？查看 {n} 個模式的系集生成訊號。',
     'genesis.open':     '查看生成潛勢 →',
@@ -5576,14 +5686,15 @@ const I18N = {
     'season.gen.formed': 'JTWC 首次定位',
     'season.gen.lead':  '最早訊號',
     'season.gen.lead.sub': '提前天數・成員比例・起報',
-    'season.gen.fa':    '假警報：{total} 個成員比例 20% 以上的訊號中，有 {fa} 個在 500 公里、3 天內沒有颱風生成。',
+    'season.gen.fa':    '假警報：1000 成員系集預測會生成的 {total} 個系統中，有 {fa} 個在 500 公里、3 天內沒有颱風生成（成員比例 20% 以上的訊號共 {sig} 個，連續幾報指同一個系統只算一次）。',
+    'season.gen.before': '有 {n} 顆颱風在開始記錄訊號（{d}）之前就生成，無法對照。',
     'sub.ibias':        '偏差修正',
     'panel.ibias':      '偏差修正後的強度',
     'ibias.y':          '最大持續風速（kt）・0–120 小時',
     'ibias.raw':        '系集平均',
     'ibias.corr':       '偏差修正',
-    'ibias.biasline':   '這個模式本季的平均強度偏差（所有颱風同質樣本；＋＝預報太強）：',
-    'note.ibias':       '實線＝這個模式的系集平均最大風速 &nbsp;·&nbsp; 虛線＝同一條線扣掉本季校驗得到的平均強度偏差（所有颱風同質樣本；各時數間線性內插、越接近 0 小時修正越小） &nbsp;·&nbsp; 紅色＝JTWC 官方預報 &nbsp;·&nbsp; 這只是一階修正：補的是粗解析度模式系統性偏弱，不是時間或結構的誤差，而且季初樣本仍少',
+    'ibias.biasline':   '這個模式到目前為止的平均強度偏差（所有存檔颱風的同質樣本；＋＝預報太強）：',
+    'note.ibias':       '實線＝這個模式的系集平均最大風速 &nbsp;·&nbsp; 虛線＝同一條線扣掉歷來校驗得到的平均強度偏差（所有存檔颱風的同質樣本；各時數間線性內插、越接近 0 小時修正越小） &nbsp;·&nbsp; 紅色＝JTWC 官方預報 &nbsp;·&nbsp; 這只是一階修正：補的是粗解析度模式系統性偏弱，不是時間或結構的誤差，而且樣本仍少',
     'sub.tw':           '臺灣',
     'panel.tw':         '臺灣各縣市・中心可能經過附近的時間',
     'tw.col.county':    '縣市',
@@ -5619,8 +5730,9 @@ const I18N = {
     'mine.col.wind':    '當時風速',
     'note.mine':        '全部在你的瀏覽器裡用每個系集成員的路徑算，位置不會送出 &nbsp;·&nbsp; 機率＝中心經過 110 公里內的成員比例（與侵襲機率圖相同的 1° 規則） &nbsp;·&nbsp; 最近距離與時間是所有成員的中位數；風速是那一刻成員強度的中位數 &nbsp;·&nbsp; 這是中心接近的機率，不是災害風的機率：三級颱風從 100 公里外經過仍然危險，而且模式強度偏弱',
     'dl.label':         '下載：',
-    'season.title':     '本季至今',
-    'season.note':      '本季所有颱風的校驗合計，以 JTWC 警報位置為實況；目前 {n} 顆颱風。',
+    'season.title':     '{y} 年颱風季',
+    'season.titles':    '歷年颱風季',
+    'season.note':      '{y} 年所有颱風的校驗合計，以 JTWC 警報位置為實況；共 {n} 顆颱風。',
     'season.chart.y':   '各颱風 72 小時平均路徑誤差（公里，同質樣本）',
     'season.table':     '所有颱風・各時數誤差',
     'sum.verif':        '看校驗 →',
@@ -5748,7 +5860,7 @@ const I18N = {
     'about.kicker':     '說明',
     'about.title':      '如何閱讀本站',
     'about.intro':      '彙整 AI 與物理模式對西北太平洋熱帶氣旋的系集預報，每 10–15 分鐘以統一樣式重畫，並與 JTWC、日本氣象廳、中央氣象署的官方預報並列。上方的模式選單可以一次把所有圖切到同一個模式。',
-    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、駛流場）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與本季至今的成績。</li>',
+    'about.tabs':       '<li><b>颱風頁最上面</b>：目前風速、氣壓與移動，臺灣與日本的風險，跟上一報比變了什麼，以及可以拖曳時間的互動地圖。</li><li><b>概況</b>：衛星雲圖動畫、環境（海洋熱含量、垂直風切、駛流場）、各國官方預報，以及登陸臺灣、城市與各縣市機率。</li><li><b>路徑</b>：模式比較、系集路徑圖、動畫與預報趨勢。</li><li><b>侵襲</b>：暴風圈、區域與分時段侵襲機率，以及你所在位置的風險。</li><li><b>強度</b>：強度預報與偏差修正線。</li><li><b>校驗</b>：各模式的路徑、沿／跨路徑與強度誤差。</li><li><b>歷史</b>：每顆颱風的實際路徑、成績單、資料下載與每一年颱風季的成績。</li>',
     'about.prob':       '本站的「機率」是系集成員中有多少比例這樣預報，代表模式之間的一致程度，不是官方的機率預報；決定報（AIFS-single、ECMWF HRES、AIGFS、GFS）只是其中一種可能情境。',
     'about.scale':      '強度分級',
     'about.reading':    '圖面說明',
@@ -5771,7 +5883,7 @@ const I18N = {
     'footer.link6':     '🌊 哥白尼海洋服務（CMEMS）',
     'footer.link7':     '🌊 HYCOM 海洋模式',
     'footer.link8':     '🛰️ 向日葵 9 號（NOAA 開放資料）',
-    'footer.copy':      '© 2026 Pillar 氣象網 · Made by Pillar · 僅供參考，請勿作為作業依據',
+    'footer.copy':      '© {y} Pillar 氣象網 · Made by Pillar · 僅供參考，請勿作為作業依據',
     'lb.close':         '關閉',
     'img.broken':       '圖片暫時無法載入',
     'rel.now':          '剛剛',
@@ -6023,9 +6135,22 @@ let navToken = 0;
 
 function viewFor(route) { return $$('.view').find(v => v.dataset.view === route) || null; }
 
+// 歷史頁裡打開的颱風也在網址上：#/archive/WP302026，可以分享、重新整理、按上一頁
+let archSync = null;                    // 歷史頁的腳本填：依網址打開或收起颱風
+function archiveId() {
+    const m = location.hash.match(/^#\/?archive\/([A-Z]{2}\d{6})$/);
+    return m && $(`.arch-card[data-arch="${m[1]}"]`) ? m[1] : null;
+}
+
 function parseHash() {
+    // 颱風結束後颱風頁就沒了：以前分享的 #/storm/WP… 連結轉到它的歷史存檔
+    const old = location.hash.match(/^#\/?storm\/([A-Z]{2}\d{6})$/);
+    if (old && !ROUTES.includes('storm/' + old[1]) && $(`.arch-card[data-arch="${old[1]}"]`))
+        history.replaceState(null, '', '#/archive/' + old[1]);
+    if (archiveId()) return 'archive';
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     if (ROUTES.includes(h)) return h;
+    if (h.startsWith('archive/') && ROUTES.includes('archive')) return 'archive';      // 沒有這顆颱風：至少到歷史頁
     if (h === 'storm') return ROUTES.find(r => r.startsWith('storm/')) || 'overview';
     return 'overview';
 }
@@ -6087,15 +6212,20 @@ function updateNav() {
 
 function onViewShown(view) {
     requestAnimationFrame(() => { updateIndicators(); syncHeaderH(); });
-    loadFrags(view, b => !b.closest('.tab-pane'));
+    loadFrags(view, b => !b.closest('.tab-pane') && !b.closest('.model-panel[style*="none"]'));
     refreshSubnavs();
     scrollSpy();
     Hero.setActive(view.dataset.view === 'overview' && !Globe.ready);
     Globe.route(view.dataset.view);
     updateWords();
+    if (view.dataset.view === 'archive' && archSync) archSync();
 }
 
-window.addEventListener('hashchange', () => show(parseHash(), false));
+window.addEventListener('hashchange', () => {
+    const route = parseHash(), same = route === currentRoute;
+    show(route, false);                                  // 換頁時由 onViewShown 同步
+    if (same && route === 'archive' && archSync) archSync();
+});
 
 // ── 滑動指示塊（頂部導覽列與模式分頁共用）─────────────────────────
 function placeIndicator(ind, target) {
@@ -6163,7 +6293,7 @@ function switchModelTab(trackId, model) {
         // A panel whose image already failed to load stays hidden even if selected —
         // otherwise switching tabs away and back would silently un-hide the broken image.
         el.style.display = (isActive && el.dataset.broken !== 'true') ? '' : 'none';
-        if (isActive && el.classList.contains('tab-pane')) loadFrags(el);
+        if (isActive) loadFrags(el);
         if (isActive && wasHidden && !reduced()) {
             el.classList.remove('swap-in'); void el.offsetWidth; el.classList.add('swap-in');
         }
@@ -6768,8 +6898,26 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
         slider.value = slider.max;
         draw(fit);
     }
-    async function open(tid, card) {
-        view.querySelectorAll('.arch-card').forEach(c => c.classList.toggle('active', c === card));
+    let openId = null;
+    const mark = card => view.querySelectorAll('.arch-card').forEach(c => {
+        c.classList.toggle('active', c === card);
+        c.setAttribute('aria-pressed', c === card ? 'true' : 'false');
+    });
+    const toBox = () => box.scrollIntoView({behavior: reduced() ? 'auto' : 'smooth', block: 'start'});
+    function close() {
+        openId = null;
+        box.hidden = true;
+        mark(null);
+        delete view.dataset.title;
+        updateTitle();
+    }
+    // keepY：重新整理後回到原本的捲動位置，不跳到颱風的開頭
+    async function open(tid, card, keepY = null) {
+        if (openId === tid) { toBox(); return; }
+        openId = tid;
+        mark(card);
+        view.dataset.title = `${card.querySelector('.arch-name').textContent} (${tid})`;
+        updateTitle();
         box.hidden = false;
         box.querySelector('.arch-title').textContent = card.querySelector('.arch-name').textContent + ' · ' + tid;
         try {
@@ -6778,6 +6926,7 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
                 fetch(`archive/${tid}_score.html`).then(r => r.ok ? r.text() : '').catch(() => ''),
                 fetch(`archive/${tid}_trend.html`).then(r => r.ok ? r.text() : '').catch(() => ''),
                 fetch(`archive/${tid}_showdown.html`).then(r => r.ok ? r.text() : '').catch(() => '')]);
+            if (openId !== tid) return;                 // 等的時候已經點了別顆
             showdownEl.innerHTML = sdHtml;
             i18nIn(showdownEl);
             scoreEl.innerHTML = html;
@@ -6788,8 +6937,9 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
             const tb = trendEl.querySelector('.model-tab-btn[data-model="WN3-C"]');
             if (tb) switchModelTab(tb.dataset.track, 'WN3-C');
             requestAnimationFrame(updateIndicators);
-            box.scrollIntoView({behavior: reduced() ? 'auto' : 'smooth', block: 'start'});
+            if (keepY === null) toBox();
             const [lib, d] = await Promise.all([loadLeaflet(), fetch(`archive/${tid}.json`).then(r => r.json())]);
+            if (openId !== tid) return;
             L = lib; data = d;
             if (!map) {
                 map = L.map(mapEl, {preferCanvas: true}).setView([20, 130], 4);
@@ -6804,9 +6954,19 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
             models.forEach(m => sel.add(new Option(`${m}（${Object.keys(data.fcst[m]).length}）`, m)));
             sel.value = PREFER.find(m => data.fcst[m]) || models[0];
             setModel(true);
-            requestAnimationFrame(() => { map.invalidateSize(); updateIndicators(); });
+            requestAnimationFrame(() => {
+                map.invalidateSize(); updateIndicators();
+            });
+            if (keepY !== null) {                        // 上面的成績單圖載好、頁面高度回到原樣才捲
+                const imgs = $$('img', showdownEl);
+                imgs.forEach(i => { i.loading = 'eager'; });
+                await Promise.race([Promise.all(imgs.map(i => i.decode().catch(() => null))),
+                                    new Promise(r => setTimeout(r, 2000))]);
+                if (openId === tid) window.scrollTo({top: +keepY, behavior: 'instant'});
+            }
         } catch (e) {
-            mapEl.textContent = 'Archive failed to load';
+            if (openId === tid) openId = null;           // 再點一次會重試
+            if (!map) mapEl.textContent = 'Archive failed to load';
             console.log('[archive]', e);
         }
     }
@@ -6814,7 +6974,21 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
     sel.onchange = () => setModel(false);
     slider.oninput = () => draw(false);
     allBox.onchange = () => draw(false);
-    view.addEventListener('click', e => { const c = e.target.closest('.arch-card'); if (c) open(c.dataset.arch, c); });
+    view.addEventListener('click', e => {
+        const c = e.target.closest('.arch-card');
+        if (!c) return;
+        const to = '#/archive/' + c.dataset.arch;
+        if (location.hash === to) archSync(); else location.hash = to;
+    });
+    let first = true;
+    archSync = () => {
+        let y = null;
+        if (first) { try { y = sessionStorage.getItem('scroll:' + location.hash); } catch (e) {} }
+        first = false;
+        const tid = archiveId();
+        if (tid) open(tid, view.querySelector(`.arch-card[data-arch="${tid}"]`), y);
+        else if (openId) { close(); window.scrollTo({top: 0, behavior: 'instant'}); }
+    };
 })();
 
 const revealIO = ('IntersectionObserver' in window) ? new IntersectionObserver(entries => {
@@ -6824,7 +6998,8 @@ const revealIO = ('IntersectionObserver' in window) ? new IntersectionObserver(e
         revealIO.unobserve(e.target);
         onReveal(e.target);
     }
-}, { threshold: 0.12, rootMargin: '0px 0px -5% 0px' }) : null;
+// 門檻用 0 不用比例：很高的面板（歷史頁的颱風季在手機上有好幾個螢幕高）永遠露不出 12%，會整塊空白
+}, { threshold: 0, rootMargin: '0px 0px -10% 0px' }) : null;
 
 function onReveal(el) {
     const scope = [el, ...$$('*', el)];
