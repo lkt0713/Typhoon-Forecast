@@ -293,12 +293,14 @@ RADII_QUADS = ("ne", "se", "sw", "nw")
 RADII_KT = (34, 50, 64)
 RADII_COLS = [f"radius_{kt}_knot_winds_{q}_km" for kt in RADII_KT for q in RADII_QUADS]
 _THRESHOLD_KT = {18: 34, 26: 50, 33: 64}
+# 低層熱力風 -V_T^L（900–600 hPa，公尺；正值＝暖心）。只有 GEFS 的生成追蹤有，見 noaa_atcf.parse_atcf_gen
+VTL_COL = "vtl_900_600_m"
 
 
 def _to_paired(tracks: pd.DataFrame, cycle: datetime) -> pd.DataFrame:
     """long format → 專案的 paired CSV 欄位。"""
     if tracks.empty:
-        return pd.DataFrame(columns=_CSV_COLUMNS)
+        return pd.DataFrame(columns=_CSV_COLUMNS + [c for c in (VTL_COL,) if c in tracks.columns])
     init = pd.Timestamp(cycle)
     init = init.tz_localize(None) if init.tzinfo else init
     out = pd.DataFrame({
@@ -314,10 +316,11 @@ def _to_paired(tracks: pd.DataFrame, cycle: datetime) -> pd.DataFrame:
         "maximum_sustained_wind_speed_knots": tracks["wind_kt"].to_numpy(),
     })
     # 暴風半徑：來源有就帶上（系集平均那份沒有，照舊只有基本欄位）
-    radii = [c for c in RADII_COLS if c in tracks.columns]
-    for c in radii:
+    # 低層熱力風同理，只有 GEFS 的生成追蹤有
+    extra = [c for c in (*RADII_COLS, VTL_COL) if c in tracks.columns]
+    for c in extra:
         out[c] = tracks[c].to_numpy()
-    return out[_CSV_COLUMNS + radii].sort_values(["track_id", "sample", "lead_time_hours"])
+    return out[_CSV_COLUMNS + extra].sort_values(["track_id", "sample", "lead_time_hours"])
 
 
 def _ensemble_mean(tracks: pd.DataFrame) -> pd.DataFrame:

@@ -4509,6 +4509,11 @@ GENESIS_SIGNALS: dict = {}          # {顯示名稱: genesis_signal() 的結果}
 GENESIS_MAP_EXTENT = (98, 162, 3, 52)
 GENESIS_SIGNAL_LAT = 30.0           # 生成點要在 30N 以南：中高緯度的低壓不是熱帶氣旋生成
 GENESIS_SIGNAL_KT = 34.0            # 要達到熱帶風暴強度：ECMWF 會追蹤赤道附近很弱的低壓，只看有沒有路徑會把它們都當成訊號
+# GEFS 的生成追蹤連溫帶氣旋也追（2026-12-29 00Z 臺灣東方的鋒面低壓有 22/31 個成員）：低層熱力風低於這個值
+# 就是冷心，不算熱帶氣旋。取 -50 而不是 0，剛生成的弱颱風接近 0 也留得住。用 GEFS 實測：Champi、In-Fa、
+# Cempaka 前 11 報 34 kt 以上的 283 個成員全部留下，那個鋒面低壓 31 個成員全部排除，11–12 月其他冬季低壓 57 個留 1 個
+GENESIS_SIGNAL_VTL = -50.0
+VTL_COL = 'vtl_900_600_m'             # 與 ecmwf_bufr.VTL_COL 相同（那個模組用到時才載入）
 # 各系集的成員數。潛勢檔只列得出有路徑的成員，拿檔裡的成員數當分母，沒訊號時比例會偏高
 GENESIS_N_MEMBERS = {'WN3-C': 64, 'WN2-C r2': 50, 'WN2-C r1': 50, 'GENC': 50, 'WN2-C 1000': 1000,
                      'AIFS-ENS': 51, 'ECMWF-ENS': 51, 'GEFS': 31}
@@ -4550,7 +4555,8 @@ def genesis_signal(df: pd.DataFrame, n_members: int) -> dict:
     """{'hits': 有預測新系統的成員數, 'n': 成員總數, 'share': 百分比}。
 
     新系統＝不是正在追蹤的颱風、生成點在 100–180E 且 30N 以南、延續至少 CLUSTER_MIN_DURATION_H 小時、
-    在西北太平洋（100–180E）達到 GENESIS_SIGNAL_KT，而且有走進潛勢圖範圍的路徑；同一個成員預測好幾個也只算一次。"""
+    在西北太平洋（100–180E）達到 GENESIS_SIGNAL_KT，而且有走進潛勢圖範圍的路徑；同一個成員預測好幾個也只算一次。
+    檔案有低層熱力風時（只有 GEFS），冷心時的風速不算。"""
     need = {'track_id', 'sample', 'lat', 'lon', 'lead_time_hours'}
     n = max(n_members, int(df['sample'].nunique()) if 'sample' in df.columns else 0)
     hits = 0
@@ -4563,6 +4569,10 @@ def genesis_signal(df: pd.DataFrame, n_members: int) -> dict:
             wind = next((c for c in ('wind', 'maximum_sustained_wind_speed_knots') if c in d.columns), None)
             if wind is None or d[wind].isna().all():
                 raise ValueError('沒有風速，無法判斷強度')
+            if VTL_COL in d.columns:
+                # 每條路徑的第一點沒有值，用同一條路徑最近的值補；整條都沒有就無從判斷，照舊計算
+                vtl = d.groupby(keys)[VTL_COL].transform(lambda s: s.ffill().bfill())
+                d[wind] = d[wind].where(~(vtl < GENESIS_SIGNAL_VTL))
             d = _cut_extratropical(d, keys, 'lead_time_hours').sort_values([*keys, 'lead_time_hours'])
             d['lon360'] = d['lon'] % 360.0
             x0, x1, y0, y1 = GENESIS_MAP_EXTENT
@@ -5244,7 +5254,7 @@ def _resolve_cycle_noaa(cfg: dict) -> tuple[datetime, str | None] | tuple[None, 
         except Exception:
             empty = True
         _backfill_noaa(cfg, cycle)
-        if cfg.get("cyc_dir") and not os.path.exists(os.path.join(
+        if cfg.get("cyc_dir") and not noaa_atcf.has_genesis(os.path.join(
                 cfg["cyc_dir"], f"{cfg['local_prefix']}_{_cycle_stamp(cycle)}_cyclogenesis.csv")):
             try:
                 noaa_atcf.fetch_genesis(cfg["noaa_model"], cycle, cfg)

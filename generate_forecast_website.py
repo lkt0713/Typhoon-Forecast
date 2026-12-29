@@ -7,7 +7,7 @@ import pandas as pd  # type: ignore
 from datetime import datetime, timedelta, timezone
 
 # 網站版號，顯示在頁首語言切換鈕右邊。改版時只動這裡 —— HTML 由 f-string 取值。
-SITE_VERSION = "7.6.0"
+SITE_VERSION = "7.6.1"
 
 # 與 forecast.py 的 COLOR_MAP 同一組色票（灰→藍→綠→琥珀→橘→紅→紫），
 # 網頁上的字卡顏色才會跟地圖上的點對得起來。改色時兩邊要一起改。
@@ -2123,6 +2123,10 @@ CAVEAT_INTENSITY = "Read the intensities here as a trend, not as a forecast of p
 # 新版本加在最前面；第一筆的版本號必須等於 SITE_VERSION（tests/test_site.py 會檢查）。
 # 每點是 (中文, English)，寫給使用者看：說「看得到什麼」，不寫檔名與程式細節。
 CHANGELOG = [
+    ('7.6.1', '2026-12-29', [
+        ('GEFS 的生成訊號不再把冬季的溫帶氣旋算成熱帶風暴：中心是冷心的低壓仍畫在圖上，但不列入百分比',
+         'The GEFS genesis signal no longer counts winter extratropical cyclones: lows with a cold core are still drawn on the map but left out of the percentage'),
+    ]),
     ('7.6.0', '2026-12-29', [
         ('重新整理版面：站名、標題、卡片和卡片裡的字對齊在同一條線上，圓角、間距和字重統一',
          'Tidied the layout: site name, headings, cards and their text now share the same lines, with consistent corners, spacing and font weights'),
@@ -3458,7 +3462,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
         gen_summary = share_note = ''
         if _sig.known:
             share_note = ('<p class="map-note" data-i18n="genesis.share.note">Percentage on each tab = share of ensemble members in which a new system forms south of 30°N '
-                          'in the map area, lasts at least 12 h and reaches tropical-storm strength (34 kt). Weaker lows are drawn on the map but not counted, and neither are storms already being tracked. Forecast length: GEFS 5 days, ECMWF-ENS 6 or 15 days, the others 15 days.</p>')
+                          'in the map area, lasts at least 12 h and reaches tropical-storm strength (34 kt). Weaker lows are drawn on the map but not counted, and neither are storms already being tracked. The GEFS map also shows extratropical cyclones (lows with a cold core), which are not counted either. Forecast length: GEFS 5 days, ECMWF-ENS 6 or 15 days, the others 15 days.</p>')
             gen_summary = (f'<div class="gen-summary reveal{" has-signal" if _sig.strong else ""}">'
                            + _sig.sentence('genesis.sum', 'p', 'gen-sum-main')
                            + '</div>')
@@ -5672,7 +5676,7 @@ const I18N = {
     'genesis.sum.some': '{k} of {n} models show a genesis signal: at least 10% of members forecast a new tropical storm. Strongest: {top}, {p}.',
     'genesis.sum.none': 'None of the {n} models shows a clear genesis signal (10% of members or more). Highest: {top}, {p}.',
     'genesis.sum.zero': 'No member of any of the {n} models forecasts a new tropical storm in this run.',
-    'genesis.share.note': 'Percentage on each tab = share of ensemble members in which a new system forms south of 30°N in the map area, lasts at least 12 h and reaches tropical-storm strength (34 kt). Weaker lows are drawn on the map but not counted, and neither are storms already being tracked. Forecast length: GEFS 5 days, ECMWF-ENS 6 or 15 days, the others 15 days.',
+    'genesis.share.note': 'Percentage on each tab = share of ensemble members in which a new system forms south of 30°N in the map area, lasts at least 12 h and reaches tropical-storm strength (34 kt). Weaker lows are drawn on the map but not counted, and neither are storms already being tracked. The GEFS map also shows extratropical cyclones (lows with a cold core), which are not counted either. Forecast length: GEFS 5 days, ECMWF-ENS 6 or 15 days, the others 15 days.',
     'steer.teaser':     'Which way would the large-scale flow carry a storm, and where is the cold air? 500 hPa height with the edge of the subtropical high (the 5880 line), and 850 hPa temperature and wind, now to +120 h.',
     'steer.open':       'View upper-air maps →',
     'panel.upper':      'Upper-air maps',
@@ -6019,8 +6023,8 @@ const I18N = {
     'genesis.teaser':   '下一個颱風可能在哪裡生成？查看 {n} 個模式的系集生成訊號。',
     'genesis.sum.some': '{n} 個模式中有 {k} 個有生成訊號（至少 10% 的成員預測會有新的熱帶風暴）。最強的是 {top}：{p}。',
     'genesis.sum.none': '{n} 個模式都沒有明顯的生成訊號（10% 以上的成員才算）。最高的是 {top}：{p}。',
-    'genesis.sum.zero': '這一期 {n} 個模式的所有成員都沒有預測新系統生成。',
-    'genesis.share.note': '分頁上的百分比＝預測會有新系統的成員比例：生成點在 30°N 以南、走進圖中範圍、延續至少 12 小時，而且達到熱帶風暴強度（34 kt）才算。較弱的低壓會畫在圖上但不列入計算，已經在追蹤的颱風也不算。預報長度：GEFS 5 天、ECMWF-ENS 6 或 15 天、其他 15 天。',
+    'genesis.sum.zero': '這一期 {n} 個模式的所有成員都沒有預測新的熱帶風暴生成。',
+    'genesis.share.note': '分頁上的百分比＝預測會有新系統的成員比例：生成點在 30°N 以南、走進圖中範圍、延續至少 12 小時，而且達到熱帶風暴強度（34 kt）才算。較弱的低壓會畫在圖上但不列入計算，已經在追蹤的颱風也不算。GEFS 的圖上也會有溫帶氣旋（冷心的低壓），同樣不列入計算。預報長度：GEFS 5 天、ECMWF-ENS 6 或 15 天、其他 15 天。',
     'steer.teaser':     '大環境的氣流會把颱風往哪裡帶、冷空氣到哪裡了？500 hPa 高度與太平洋高壓邊緣（5880 線），以及 850 hPa 氣溫與風場，從現在到 +120 小時。',
     'steer.open':       '看高空圖 →',
     'panel.upper':      '高空圖',

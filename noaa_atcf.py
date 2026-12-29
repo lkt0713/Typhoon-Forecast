@@ -30,7 +30,7 @@ import pandas as pd
 import requests
 
 from ecmwf_bufr import (FETCH_NO_STORMS, FETCH_OK, FETCH_UNAVAILABLE, RADII_COLS,
-                        RADII_KT, RADII_QUADS, _ensemble_mean, _to_paired)
+                        RADII_KT, RADII_QUADS, VTL_COL, _ensemble_mean, _to_paired)
 
 BASE_URL = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/ens_tracker/prod"
 
@@ -271,6 +271,10 @@ def parse_atcf_gen(text: str, member: int, cycle) -> pd.DataFrame:
     比一般 a-deck 多一欄（第 3 欄是擾動的識別字串），編號欄有兩種：已命名的颱風
     是 'WP, 29W'，模式自己生成的擾動是 'TG, 0018'（每個成員各自編號）。前者對回
     JTWC 編號，後者沿用 TG 編號當 track_id，與 Weather Lab 潛勢檔的做法一致。
+
+    第 23 欄是 Hart（2003）氣旋相位空間的低層熱力風 -V_T^L（900–600 hPa，乘以 10；缺值 -9999，
+    每條路徑的第一點都缺）：正值是暖心，負值是冷心的溫帶氣旋。第 25 欄的 Y／N 暖心旗標不能用，
+    數值明顯是暖心的點也大多標 N（實測 2026-12-28、29 三報）。
     """
     rows, seen = [], set()
     for line in text.splitlines():
@@ -301,9 +305,26 @@ def parse_atcf_gen(text: str, member: int, cycle) -> pd.DataFrame:
         wind = float(f[9]) if f[9].lstrip("-").isdigit() and int(f[9]) > 0 else float("nan")
         mslp = float(f[10]) if f[10].lstrip("-").isdigit() and int(f[10]) > 0 else float("nan")
         rows.append({"track_id": tid, "name": tid, "member": member, "step": tau,
-                     "lat": lat, "lon": lon, "mslp_hpa": mslp, "wind_kt": wind})
+                     "lat": lat, "lon": lon, "mslp_hpa": mslp, "wind_kt": wind, VTL_COL: _gen_vtl(f)})
     return pd.DataFrame(rows, columns=["track_id", "name", "member", "step",
-                                       "lat", "lon", "mslp_hpa", "wind_kt"])
+                                       "lat", "lon", "mslp_hpa", "wind_kt", VTL_COL])
+
+
+def _gen_vtl(f: list[str]) -> float:
+    """生成追蹤一列的低層熱力風（公尺）；缺值或格式不同時回 NaN。"""
+    try:
+        v = int(f[22])
+    except (IndexError, ValueError):
+        return float("nan")
+    return v / 10.0 if v > -9999 else float("nan")
+
+
+def has_genesis(path: str) -> bool:
+    """這期的潛勢檔已經有了，而且含低層熱力風（7.6.1 以前寫的檔沒有這欄，要重抓一次）。"""
+    try:
+        return VTL_COL in pd.read_csv(path, comment="#", nrows=0).columns
+    except (OSError, ValueError):
+        return False
 
 
 def _drop_land_genesis(tracks: pd.DataFrame) -> pd.DataFrame:

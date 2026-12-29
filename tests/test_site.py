@@ -212,6 +212,33 @@ def check_new_year() -> list[str]:
     return problems
 
 
+def check_gefs_genesis_file() -> list[str]:
+    """GEFS 生成追蹤的解析：NCEP 實際檔案的兩列（2026-12-29 00Z ap01），低層熱力風在第 23 欄。"""
+    import noaa_atcf as n
+    import ecmwf_bufr as e
+    from datetime import datetime
+    head = 'TG, 0037, 2026122900_F066_297N_1396W_FOF, 2026122900, 03, AP01, '
+    text = (head + '066, 297N, 1396W,  43, 1006, XX,  34, NEQ, 0000, 0074, 0243, 0000, 1007,   52,  142,   -999,  -9999,  -9999, N,  109,  197\n'
+            + head + '072, 301N, 1347W,  49,  992, XX,  34, NEQ, 0000, 0247, 0314, 0555, 1003,  373,   79,    441,  -1229,  -5274, N,   87,  194\n')
+    problems = []
+    if f.VTL_COL != e.VTL_COL:
+        problems.append('forecast 與 ecmwf_bufr 的低層熱力風欄名不同')
+    d = n.parse_atcf_gen(text, 1, datetime(2026, 12, 29))
+    v = d[n.VTL_COL].tolist()
+    if len(d) != 2 or v[0] == v[0] or v[1] != -122.9 or d['wind_kt'].tolist() != [43, 49]:
+        problems.append(f'解析結果不對：{d.to_dict("records")}')
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, tracks, ok in (('有路徑', d, True), ('沒有路徑', n.parse_atcf_gen('', 0, datetime(2026, 12, 29)), True),
+                                 ('舊格式', d.drop(columns=n.VTL_COL), False)):
+            p = os.path.join(tmp, 'g.csv')
+            n._write_csv(n._to_paired(tracks, datetime(2026, 12, 29)), p, 'test')
+            if n.has_genesis(p) != ok:
+                problems.append(f'{name}的潛勢檔應{"視為已完成" if ok else "重抓"}')
+        if n.has_genesis(os.path.join(tmp, 'none.csv')):
+            problems.append('檔案不在卻說已經有了')
+    return problems
+
+
 def check_genesis_signal() -> list[str]:
     """生成訊號：哪些路徑算「新系統」、分母用系集成員數、封面換成有訊號的模式。"""
     import json
@@ -232,6 +259,15 @@ def check_genesis_signal() -> list[str]:
     got = f.genesis_signal(pd.DataFrame(rows), 50)
     if (got['hits'], got['n'], got['share']) != (4, 50, 8.0):
         problems.append(f'生成訊號 {got}，應為 4/50')
+    # GEFS：冷心的低壓（溫帶氣旋）不算；剛生成接近 0 的、整條沒有值的要留；第一點缺值用下一點補
+    nan = float('nan')
+    for name, vtl, hit in (('暖心', [nan, 40, 90], 1), ('剛生成', [nan, -45, -30], 1), ('沒有值', [nan] * 3, 1),
+                           ('冷心', [nan, -300, -400], 0), ('強度達標時冷心', [nan, 20, -300], 0)):
+        d = pd.DataFrame(tr('TG0001', 0, wp, kt=40)).assign(**{f.VTL_COL: vtl})
+        if name == '強度達標時冷心':
+            d['wind'] = [20, 25, 45]
+        if f.genesis_signal(d, 31)['hits'] != hit:
+            problems.append(f'GEFS 生成訊號：{name}的路徑應{"" if hit else "不"}計入')
     if f.genesis_signal(pd.DataFrame(), 64) != {'hits': 0, 'n': 64, 'share': 0.0}:
         problems.append('空的潛勢檔應該是 0/64')
     entries = [('WN3-C', 'a.png'), ('GENC', 'b.png')]
@@ -370,6 +406,7 @@ def main() -> int:
         bad += [f'[換日線] {p}' for p in check_dateline()]
         bad += [f'[跨年] {p}' for p in check_new_year()]
         bad += [f'[生成訊號] {p}' for p in check_genesis_signal()]
+        bad += [f'[GEFS 生成追蹤] {p}' for p in check_gefs_genesis_file()]
 
         # 2. 用 docs/ 重建目前的網站
         src = os.path.join(ROOT, 'docs')
