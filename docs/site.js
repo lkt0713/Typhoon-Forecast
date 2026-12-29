@@ -76,12 +76,12 @@ const I18N = {
     'brand.title':      "Pillar's Tropical Cyclone Forecast",
     'brand.sub':        'Real-time WN3-C / WN2-C r2 / WN2-C r1 / WN2-C 1000 / GENC / AIFS / ECMWF / AIGFS / GFS Ensemble Forecast System · Western Pacific',
     'header.updated':   'Updated',
-    'btn.dark':         '🌙 Dark',
-    'btn.light':        '☀️ Light',
-    'btn.lang':         '🌐 中文',
+    'btn.dark':         'Dark',
+    'btn.light':        'Light',
+    'btn.lang':         '中文',
     'btn.lang.short':   '中',
-    'btn.tz.utc':       '🕒 UTC',
-    'btn.tz.tw':        '🕒 Taiwan time',
+    'btn.tz.utc':       'UTC',
+    'btn.tz.tw':        'Taiwan time',
     'btn.tz.utc.short': 'UTC',
     'btn.tz.tw.short':  'UTC+8',
     'btn.tz.title':     'Update time shown in {z}. Click to switch between UTC and Taiwan time (UTC+8); everything else on the page is in UTC.',
@@ -378,7 +378,7 @@ const I18N = {
     'panel.jtwc':       'JTWC Official Forecast',
     'note.jtwc':        'Source: Joint Typhoon Warning Center (JTWC) — U.S. Navy &amp; Air Force',
     'panel.genesis':    'Genesis Potential',
-    'panel.genesis.sub': 'Where the next storm may form — ensemble tracks for the Western Pacific, model by model',
+    'panel.genesis.sub': 'Ensemble tracks from each model show where the next Western Pacific storm may form',
     'note.genesis':     'Circles = ensemble members at each 6-hr step, colored by minimum sea level pressure. Gray lines = individual ensemble tracks (up to 360 h; GEFS 120 h). Data sourced from {source}.',
     'note.cluster':     'Each line is one of 1000 ensemble members. Named storms are grouped by track ID (tracks the tracker lost and re-detected are rejoined); unnamed tracks are clustered by genesis time and position. Percentages = share of members in which the system lasts at least 12 h; gray = sparse tracks. Data sourced from {source}.',
     'about.kicker':     'About',
@@ -399,14 +399,17 @@ const I18N = {
     'key.esc':          'Close the enlarged image',
     'footer.title':     "Pillar's Tropical Cyclone Forecast System",
     'footer.desc':      'Ensemble track forecasts from DeepMind WeatherNext (WN3-C, WN2-C r2, WN2-C r1, WN2-C 1000, GENC), ECMWF Open Data (AIFS-ENS + AIFS-single, IFS ENS + HRES) and NOAA NCEP (AIGEFS + AIGFS, GEFS + GFS).<br>Official forecasts from JTWC, JMA and CWA; satellite imagery from Himawari-9 (JMA), via NOAA Open Data on AWS; ocean heat content from Copernicus Marine (CMEMS), with HYCOM as backup. Steering flow and vertical wind shear are from AIFS-single (ECMWF Open Data). Data refreshed automatically.',
-    'footer.link1':     '🌐 DeepMind Weather',
-    'footer.link2':     '🇪🇺 ECMWF Open Data',
-    'footer.link3':     '🇺🇸 NOAA NOMADS',
-    'footer.link4':     '🇯🇵 JMA Typhoon Information',
-    'footer.link5':     '🇹🇼 CWA Open Data',
-    'footer.link6':     '🌊 Copernicus Marine (CMEMS)',
-    'footer.link7':     '🌊 HYCOM',
-    'footer.link8':     '🛰️ Himawari-9 (NOAA Open Data)',
+    'footer.g1':        'Forecast models',
+    'footer.g2':        'Official forecasts',
+    'footer.g3':        'Satellite and ocean',
+    'footer.link1':     'DeepMind Weather',
+    'footer.link2':     'ECMWF Open Data',
+    'footer.link3':     'NOAA NOMADS',
+    'footer.link4':     'JMA Typhoon Information',
+    'footer.link5':     'CWA Open Data',
+    'footer.link6':     'Copernicus Marine (CMEMS)',
+    'footer.link7':     'HYCOM',
+    'footer.link8':     'Himawari-9 (NOAA Open Data)',
     'footer.copy':      "© {y} Pillar's Weather Site · Made by Pillar · Not for operational use",
     'lb.close':         'Close',
     'img.broken':       'Image unavailable',
@@ -421,12 +424,12 @@ const I18N = {
     'brand.title':      'Pillar 熱帶氣旋預報',
     'brand.sub':        'WN3-C / WN2-C r2 / WN2-C r1 / WN2-C 1000 / GENC / AIFS / ECMWF / AIGFS / GFS 即時系集預報系統 · 西北太平洋',
     'header.updated':   '更新於',
-    'btn.dark':         '🌙 深色',
-    'btn.light':        '☀️ 淺色',
-    'btn.lang':         '🌐 English',
+    'btn.dark':         '深色',
+    'btn.light':        '淺色',
+    'btn.lang':         'English',
     'btn.lang.short':   'EN',
-    'btn.tz.utc':       '🕒 UTC',
-    'btn.tz.tw':        '🕒 臺灣時間',
+    'btn.tz.utc':       'UTC',
+    'btn.tz.tw':        '臺灣時間',
     'btn.tz.utc.short': 'UTC',
     'btn.tz.tw.short':  'UTC+8',
     'btn.tz.title':     '更新時間以{z}顯示。點一下在 UTC 與臺灣時間（UTC+8）之間切換；頁面其他時間一律是 UTC。',
@@ -723,7 +726,7 @@ const I18N = {
     'panel.jtwc':       'JTWC 官方預報',
     'note.jtwc':        '資料來源：美國聯合颱風警報中心（JTWC）— 美國海軍與空軍',
     'panel.genesis':    '生成潛勢',
-    'panel.genesis.sub': '下一個颱風可能在哪裡生成 — 西北太平洋各模式的系集路徑',
+    'panel.genesis.sub': '用各模式的系集路徑，看西北太平洋下一個颱風可能在哪裡生成',
     'note.genesis':     '圓圈＝各系集成員每 6 小時的位置，顏色代表海平面最低氣壓。灰線＝各系集成員的個別路徑（最長 360 小時；GEFS 只到 120 小時）。資料來源：{source}。',
     'note.cluster':     '每條線是 1000 個系集成員之一。已命名系統依編號分群（追蹤器跟丟後重新編號的路徑會接回原系統），尚未生成的系統依生成時間與位置聚類；百分比＝該系統延續至少 12 小時的成員比例，灰線＝零星、未成群的路徑。資料來源：{source}。',
     'about.kicker':     '說明',
@@ -744,14 +747,17 @@ const I18N = {
     'key.esc':          '關閉放大的圖片',
     'footer.title':     'Pillar 熱帶氣旋預報系統',
     'footer.desc':      '系集路徑預報來自 DeepMind WeatherNext（WN3-C、WN2-C r2、WN2-C r1、WN2-C 1000、GENC）、ECMWF Open Data（AIFS-ENS + AIFS-single、IFS ENS + HRES）與 NOAA NCEP（AIGEFS + AIGFS、GEFS + GFS）。<br>官方預報來自 JTWC、日本氣象廳與中央氣象署；衛星雲圖來自日本氣象廳向日葵 9 號（經 NOAA 在 AWS 上的開放資料）；海洋熱含量來自哥白尼海洋服務（CMEMS），HYCOM 為備援；駛流場與垂直風切來自 ECMWF Open Data 的 AIFS-single。資料自動更新。',
-    'footer.link1':     '🌐 DeepMind 天氣實驗室',
-    'footer.link2':     '🇪🇺 ECMWF 開放資料',
-    'footer.link3':     '🇺🇸 NOAA NOMADS',
-    'footer.link4':     '🇯🇵 日本氣象廳颱風資訊',
-    'footer.link5':     '🇹🇼 中央氣象署開放資料',
-    'footer.link6':     '🌊 哥白尼海洋服務（CMEMS）',
-    'footer.link7':     '🌊 HYCOM 海洋模式',
-    'footer.link8':     '🛰️ 向日葵 9 號（NOAA 開放資料）',
+    'footer.g1':        '預報模式',
+    'footer.g2':        '官方預報',
+    'footer.g3':        '衛星與海洋',
+    'footer.link1':     'DeepMind 天氣實驗室',
+    'footer.link2':     'ECMWF 開放資料',
+    'footer.link3':     'NOAA NOMADS',
+    'footer.link4':     '日本氣象廳颱風資訊',
+    'footer.link5':     '中央氣象署開放資料',
+    'footer.link6':     '哥白尼海洋服務（CMEMS）',
+    'footer.link7':     'HYCOM 海洋模式',
+    'footer.link8':     '向日葵 9 號（NOAA 開放資料）',
     'footer.copy':      '© {y} Pillar 氣象網 · Made by Pillar · 僅供參考，請勿作為作業依據',
     'lb.close':         '關閉',
     'img.broken':       '圖片暫時無法載入',
@@ -818,9 +824,9 @@ function applyTz(mode, save = true) {
     const b = $('#tz-btn');
     if (b) {
         const k = tzMode === 'tw' ? 'btn.tz.tw' : 'btn.tz.utc';
-        b.innerHTML = btnHTML(t(k), t(k + '.short'));
+        b.innerHTML = btnHTML('clock', t(k), t(k + '.short'));
         b.setAttribute('aria-pressed', tzMode === 'tw' ? 'true' : 'false');
-        b.title = t('btn.tz.title', { z: t(k).replace(/^\S+\s/, '') });
+        b.title = t('btn.tz.title', { z: t(k) });
     }
     if (save) {
         try { localStorage.setItem('tz', tzMode); } catch (e) {}
@@ -873,7 +879,7 @@ function applyLang(lang, save = true) {
     refreshSubnavs();                          // 區塊下拉的文字跟著語言換
     root.style.setProperty('--broken-text', JSON.stringify(t('img.broken')));
     const langBtn = $('#lang-btn');
-    if (langBtn) langBtn.innerHTML = btnHTML(t('btn.lang'), t('btn.lang.short'));
+    if (langBtn) langBtn.innerHTML = btnHTML('lang', t('btn.lang'), t('btn.lang.short'));
     applyTz(tzMode, false);                    // 時區按鈕文字跟著語言換；<time> 文字也重排
     applyTheme(root.getAttribute('data-theme') || 'light', false);
     $$('.split').forEach(splitText);
@@ -968,10 +974,8 @@ window.addEventListener('scroll', () => {
 window.addEventListener('resize', updateWords, { passive: true });
 
 // 頁首按鈕拆成「圖示＋文字」：窄螢幕只顯示圖示（或短字），頁首才能擠成一排
-function btnHTML(label, short) {
-    const i = label.indexOf(' ');
-    const icon = i > 0 ? label.slice(0, i) : '', text = i > 0 ? label.slice(i + 1) : label;
-    return `<span class="bi">${icon}</span><span class="bt">${text}</span>` +
+function btnHTML(icon, label, short) {
+    return `<span class="bi" aria-hidden="true">${SITE.icons[icon]}</span><span class="bt">${label}</span>` +
            (short ? `<span class="bt-short">${short}</span>` : '');
 }
 
@@ -980,7 +984,11 @@ function btnHTML(label, short) {
 function applyTheme(theme, save = true) {
     root.setAttribute('data-theme', theme);
     const btn = $('#theme-btn');
-    if (btn) btn.innerHTML = btnHTML(theme === 'dark' ? t('btn.light') : t('btn.dark'));
+    if (btn) {
+        const label = t(theme === 'dark' ? 'btn.light' : 'btn.dark');
+        btn.innerHTML = btnHTML(theme === 'dark' ? 'sun' : 'moon', label);
+        btn.setAttribute('aria-label', label);       // 窄螢幕只剩圖示
+    }
     if (save) { try { localStorage.setItem('theme', theme); } catch (e) {} }
 }
 
