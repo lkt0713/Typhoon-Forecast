@@ -314,6 +314,24 @@ def check_archive_trends(docs: str) -> list[str]:
     return bad
 
 
+def check_design(html: str) -> list[str]:
+    """版面規則（v7.6）：圓角、字重只用固定幾級，頁首按鈕不用 emoji，播放與暫停圖示不會同時出現。"""
+    bad = []
+    css = g._CSS
+    for v in sorted({v.strip() for v in re.findall(r'border-radius: *([^;}]+)', css)}):
+        if not re.fullmatch(r'(?:(?:var\(--(?:r-(?:xl|lg|md|sm|xs)|radius)\)|calc\(var\(--r-xl\) - \d+px\)|999px|50%|0|inherit)(?: !important)? ?)+', v):
+            bad.append(f'圓角 {v} 不在共用的五級裡（用 --r-xl／lg／md／sm／xs）')
+    odd = {w for w in re.findall(r'font-weight: *(\d+)', css)} - {'400', '500', '600', '700'}
+    if odd:
+        bad.append(f'字重 {sorted(odd)} 不在 400／500／600／700 裡')
+    head = re.search(r'<header id="site-header">.*?</header>', html, re.S).group(0)
+    if re.search('[\U0001F300-\U0001FAFF\u2600-\u27BF]', head):
+        bad.append('頁首還有 emoji 圖示')
+    if css.rfind('.ic-play, .ic-pause { display') > css.find('.ic-pause, .player.playing .ic-play { display:none'):
+        bad.append('播放鈕：顯示規則排在隱藏規則後面，播放與暫停圖示會同時出現')
+    return bad
+
+
 def check_fonts() -> list[str]:
     """圖裡用到的中文字，自帶的字型都要有，否則會畫成空心方塊。字型只收常用字，新增文字時由這裡把關。"""
     from matplotlib.ft2font import FT2Font
@@ -370,6 +388,7 @@ def main() -> int:
             bad += [f'[手機圖] {p}' for p in check_phone_charts(out)]
             bad += [f'[3D] {p}' for p in check_3d(h, out)]
             bad += [f'[歷史趨勢] {p}' for p in check_archive_trends(out)]
+            bad += [f'[版面] {p}' for p in check_design(h)]
             print(f'[TEST] 重建 {len({s["track_id"] for s in storms})} 顆颱風、{len(storms)} 個模式項目，頁面 {len(h) // 1024} KB')
     for p in bad:
         print('FAIL:', p)
