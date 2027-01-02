@@ -239,6 +239,30 @@ def check_gefs_genesis_file() -> list[str]:
     return problems
 
 
+def check_gefs_no_storms() -> list[str]:
+    """全球沒有颱風時 tctrack 只有 XML 總表：要當成「沒有颱風」繼續抓生成追蹤，不是「尚未上架」。"""
+    import noaa_atcf as n
+    import pandas as pd
+    from types import SimpleNamespace
+    cycle, problems, keep = datetime(2027, 1, 1, 12, tzinfo=n.timezone.utc), [], (n._get, n._list_dir)
+    xml = 'kwbc_20270101120000_GEFS_glob_prod_esttr_glo.xml'
+    empty = ''.join(f'<data type="ensembleForecast" member="{i}" />' for i in range(31))
+    storm = empty + '<data type="ensembleForecast" member="31"><disturbance></disturbance></data>'
+    try:
+        for name, names, text, want in (('總表是空的', {xml}, empty, n.FETCH_NO_STORMS), ('總表裡有颱風', {xml}, storm, n.FETCH_UNAVAILABLE),
+                                        ('總表還沒寫完', {xml}, '', n.FETCH_UNAVAILABLE), ('什麼都還沒有', set(), '', n.FETCH_UNAVAILABLE)):
+            with tempfile.TemporaryDirectory() as tmp:
+                n._list_dir = lambda *a: names
+                n._get = lambda url: SimpleNamespace(status_code=200, text=text, raise_for_status=lambda: None)
+                got = n.fetch_ensemble('GFS', cycle, {'local_prefix': 'GFS', 'ensemble_dir': tmp, 'mean_dir': tmp + '/m'})
+                done = [p for p in glob.glob(tmp + '/*_paired.csv') if pd.read_csv(p, comment='#').empty]
+                if got != want or len(done) != (want == n.FETCH_NO_STORMS):
+                    problems.append(f'{name}：{got}，寫出 {len(done)} 個空檔')
+    finally:
+        n._get, n._list_dir = keep
+    return problems
+
+
 def check_genesis_signal() -> list[str]:
     """生成訊號：哪些路徑算「新系統」、分母用系集成員數、封面換成有訊號的模式。"""
     import json
@@ -423,6 +447,7 @@ def main() -> int:
         bad += [f'[跨年] {p}' for p in check_new_year()]
         bad += [f'[生成訊號] {p}' for p in check_genesis_signal()]
         bad += [f'[GEFS 生成追蹤] {p}' for p in check_gefs_genesis_file()]
+        bad += [f'[GEFS 沒有颱風] {p}' for p in check_gefs_no_storms()]
 
         # 2. 用 docs/ 重建目前的網站
         src = os.path.join(ROOT, 'docs')

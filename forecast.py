@@ -5253,7 +5253,8 @@ def _resolve_cycle_noaa(cfg: dict) -> tuple[datetime, str | None] | tuple[None, 
             empty = pd.read_csv(path, comment="#").empty
         except Exception:
             empty = True
-        _backfill_noaa(cfg, cycle)
+        if not empty:       # 補抓是給趨勢圖用的，沒有颱風就不必
+            _backfill_noaa(cfg, cycle)
         if cfg.get("cyc_dir") and not noaa_atcf.has_genesis(os.path.join(
                 cfg["cyc_dir"], f"{cfg['local_prefix']}_{_cycle_stamp(cycle)}_cyclogenesis.csv")):
             try:
