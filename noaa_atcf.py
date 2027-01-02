@@ -192,6 +192,22 @@ def _write_csv(df: pd.DataFrame, path: str, source: str) -> None:
 
 # ── 對外入口 ───────────────────────────────────────────────────────────────
 
+def _no_storms(system: str, cycle: datetime, names: set[str]) -> bool:
+    """tctrack 目錄裡沒有成員檔時，是不是因為全球都沒有颱風。
+
+    這時 NCEP 只放一個 XML 總表，每個成員都是空的（<data ... member="0" />；實測
+    2027-01-01 12Z 的 gefs）。總表還沒出現、或有成員帶著路徑，就是檔案還沒上齊。"""
+    xml = next((n for n in names if n.endswith("esttr_glo.xml")), None)
+    if xml is None:
+        return False
+    resp = _get(_dir_url(system, cycle) + xml)
+    if resp.status_code in (403, 404):
+        return False
+    resp.raise_for_status()
+    members = re.findall(r"<data\b[^>]*>", resp.text)
+    return bool(members) and all(m.endswith("/>") for m in members)
+
+
 def fetch_ensemble(model: str, cycle: datetime, cfg: dict,
                    known_ids: set[str] | None = None) -> str:
     """下載某 cycle 的全部成員，寫出系集與平均 CSV。
@@ -210,13 +226,15 @@ def fetch_ensemble(model: str, cycle: datetime, cfg: dict,
         return FETCH_UNAVAILABLE
     wanted = [c for c in codes if _file_name(c, cycle) in names]
     late = datetime.now(timezone.utc) - cycle > timedelta(hours=7)
-    if len(wanted) < len(codes) and not late:
+    no_storms = not wanted and _no_storms(system, cycle, names)
+    if len(wanted) < len(codes) and not late and not no_storms:
         print(f"[{model}-ENS] {cycle:%Y-%m-%d %HZ} 成員只上架 {len(wanted)}/{len(codes)}，等下一輪")
         return FETCH_UNAVAILABLE
-    if not wanted:
+    if not wanted and not no_storms:
         return FETCH_UNAVAILABLE
 
-    print(f"[{model}-ENS] 下載 {cycle:%Y-%m-%d %HZ} 的 {len(wanted)} 個成員")
+    print(f"[{model}-ENS] {cycle:%Y-%m-%d %HZ} 全球都沒有颱風" if no_storms
+          else f"[{model}-ENS] 下載 {cycle:%Y-%m-%d %HZ} 的 {len(wanted)} 個成員")
     parts = []
     for i, code in enumerate(wanted):
         resp = _get(_dir_url(system, cycle) + _file_name(code, cycle))

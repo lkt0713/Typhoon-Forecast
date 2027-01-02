@@ -7,7 +7,7 @@ import pandas as pd  # type: ignore
 from datetime import datetime, timedelta, timezone
 
 # 網站版號，顯示在頁首語言切換鈕右邊。改版時只動這裡 —— HTML 由 f-string 取值。
-SITE_VERSION = "7.6.2"
+SITE_VERSION = "7.6.3"
 
 # 與 forecast.py 的 COLOR_MAP 同一組色票（灰→藍→綠→琥珀→橘→紅→紫），
 # 網頁上的字卡顏色才會跟地圖上的點對得起來。改色時兩邊要一起改。
@@ -2123,6 +2123,10 @@ CAVEAT_INTENSITY = "Read the intensities here as a trend, not as a forecast of p
 # 新版本加在最前面；第一筆的版本號必須等於 SITE_VERSION（tests/test_site.py 會檢查）。
 # 每點是 (中文, English)，寫給使用者看：說「看得到什麼」，不寫檔名與程式細節。
 CHANGELOG = [
+    ('7.6.3', '2027-01-02', [
+        ('修正全球都沒有颱風時，GEFS 從生成潛勢頁消失的問題',
+         'Fixed GEFS disappearing from the Genesis page when there are no active storms anywhere'),
+    ]),
     ('7.6.2', '2027-01-02', [
         ('互動地圖的時間標籤在手機上不再重疊，位置也對準拉桿',
          'Time labels under the interactive map no longer overlap on phones, and now line up with the slider'),
