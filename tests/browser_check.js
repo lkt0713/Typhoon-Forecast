@@ -40,6 +40,20 @@ const helpers = () => {
   };
 };
 
+// 在網頁裡執行：這一頁有哪些區塊；跳到某個區塊後，網址、分頁、位置對不對
+const secTools = () => {
+  const name = e => (e.dataset.sec || e.id).split('-').pop();
+  window.secs = () => [...V().querySelectorAll('[data-sec], [id^="sec-"]')].filter(e => getComputedStyle(e).display !== 'none' && (!location.hash.includes('/archive/WP') || e.closest('.arch-detail'))).map(name).filter((n, i, a) => n !== 'tmap' && a.indexOf(n) === i);
+  window.landed = (hash, n) => {
+    const el = [...V().querySelectorAll('[data-sec], [id^="sec-"]')].find(e => name(e) === n), box = el && (el.closest('.env-tile, .genesis-panel') || el);
+    if (location.hash !== hash) return `打開 ${hash}，網址卻變成 ${location.hash}`;
+    if (!box || !box.offsetParent) return `打開 ${hash}，區塊沒有顯示`;
+    const bars = [...document.querySelectorAll('#site-header, .storm-bar')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.top <= 70 && r.bottom > 0), low = Math.max(0, ...bars.map(r => r.bottom)), top = box.getBoundingClientRect().top;
+    const end = scrollY + innerHeight > document.documentElement.scrollHeight - 4;
+    return top < low - 2 || (top > low + 115 && !end) ? `打開 ${hash}，區塊上緣在 ${Math.round(top)}px（上方的列到 ${Math.round(low)}px）` : '';
+  };
+};
+
 (async () => {
   await new Promise(r => server.listen(0, r));
   const url = `http://localhost:${server.address().port}/`, bad = [];
@@ -151,7 +165,31 @@ const helpers = () => {
     })).forEach(say); await ctx.close();
   };
 
-  const jobs = [...SIZES.flatMap(([w, h]) => ['zh', 'en'].map(l => () => layout(w, h, l))), () => flashing(1440, 900), () => flashing(390, 844), () => storm(1440, 900), () => storm(390, 844), () => others(1440, 900), () => others(390, 844)];
+  // 5. 每個區塊都有網址：打開就到那裡、捲動時網址跟著變、連結鈕複製得到、按上一頁回得來
+  const links = async (w, h) => {
+    const {ctx, page, say} = await open(w, h, 'zh', '#/about/notice', {permissions: ['clipboard-read', 'clipboard-write'], serviceWorkers: 'block'}), wait = ms => page.waitForTimeout(ms);
+    await page.evaluate(secTools); const at = (x, n) => page.evaluate(([x, n]) => landed(x, n), [x, n]).then(m => m && say(m));
+    await at('#/about/notice', 'notice');
+    // 網路慢、內容晚到，也要停在網址指的那一區
+    await page.route('**/archive/*_trend.html', r => setTimeout(() => r.continue(), 2000)); await ctx.addInitScript(secTools); await page.goto(url + '?slow#/archive/WP292026/trend'); await wait(3200); await at('#/archive/WP292026/trend', 'trend');
+    if (await page.evaluate(() => [...V().querySelectorAll('.panel, .arch-trend, .arch-showdown')].some(e => e.querySelectorAll(':scope > .sec-t, :scope > .panel-header .sec-link').length > 1 || e.id === 'sec-season' && e.querySelectorAll('.sec-link').length > 1))) say('同一個區塊出現兩個連結鈕');
+    for (const base of [STORM, '#/genesis', '#/archive/WP292026', '#/about']) {
+      await page.evaluate(x => { location.hash = x; }, base); await wait(base.includes('/WP29') ? 1500 : 700);
+      for (const n of await page.evaluate(() => secs())) { await page.evaluate(x => { location.hash = x; }, `${base}/${n}`); await wait(360); await at(`${base}/${n}`, n); }
+    }
+    (await page.evaluate(async base => {
+      const o = [], is = (want, what) => { if (location.hash !== want) o.push(`${what}，網址是 ${location.hash}，應該是 ${want}`); };
+      location.hash = base; await W(500); scrollTo(0, 0); await W(300); await tab('track'); is(base + '/track', '切到路徑分頁'); await tab('now'); is(base, '切回概況分頁');
+      location.hash = '#/about'; await W(500); const n = history.length;
+      document.querySelector('#changelog').scrollIntoView(); await W(300); is('#/about/changelog', '捲到更新內容'); scrollTo(0, 0); await W(300); is('#/about', '捲回最上面');
+      if (history.length !== n) o.push('捲動時多了上一頁的紀錄');
+      V().querySelector('[data-sec=alerts] .sec-link').click(); await W(200); const c = await navigator.clipboard.readText(); if (!c.endsWith('#/about/alerts') || !document.querySelector('.toast.on')) o.push(`連結鈕複製到「${c}」`);
+      location.hash = '#/genesis'; await W(400); history.back(); await W(600); is('#/about/alerts', '按上一頁'); return o;
+    }, STORM)).forEach(say);
+    await ctx.close();
+  };
+
+  const jobs = [() => links(1440, 900), () => links(390, 844), ...SIZES.flatMap(([w, h]) => ['zh', 'en'].map(l => () => layout(w, h, l))), () => flashing(1440, 900), () => flashing(390, 844), () => storm(1440, 900), () => storm(390, 844), () => others(1440, 900), () => others(390, 844)];
   const next = async () => { for (let j; (j = jobs.shift());) await j().catch(e => bad.push('測試中斷：' + String(e.message).split('\n')[0])); };
   await Promise.all([next(), next(), next()]);
   await browser.close(); server.close();

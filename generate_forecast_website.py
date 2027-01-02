@@ -2153,6 +2153,8 @@ CHANGELOG = [
          'Switching models, forecast hours or satellite styles no longer flashes or makes the page jump. After an automatic refresh, the big map stays on the model and time you were viewing'),
         ('電腦版每張圖的寬度都一樣、左右對齊，不管瀏覽器縮放多少',
          'On computers, every chart has the same width and lines up on both sides at any browser zoom'),
+        ('頁面裡的每個區塊都有自己的網址（例如 #/genesis/steer），捲到哪裡網址就跟到哪裡；標題旁的連結鈕可以直接複製',
+         'Every section now has its own address (for example #/genesis/steer) that follows you as you scroll. The link button beside a title copies it'),
         ('滑鼠移到大地圖的路徑上，會顯示是哪個成員、時間和風速',
          'Hover over a track on the big map to see the member, time and wind speed'),
     ]),
@@ -2419,7 +2421,7 @@ def _changelog_html() -> str:
     if older:
         hist = (f'<details class="cl-history"><summary><span data-i18n="cl.history">Version history</span>'
                 f'<span class="cl-count">{len(older)}</span></summary>{"".join(_ver(*c) for c in older)}</details>')
-    return (f'<div class="panel reveal changelog" id="changelog">'
+    return (f'<div class="panel reveal changelog" id="changelog" data-sec="changelog">'
             f'<div class="panel-header"><span class="panel-icon">📝</span><span data-i18n="cl.title">What’s new</span></div>'
             f'{_ver(*latest)}{hist}</div>')
 
@@ -2794,7 +2796,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
             <div class="section-head reveal">
                 <div><h3 data-i18n="panel.upper">Upper-air maps</h3></div>
             </div>
-            <a class="genesis-teaser reveal" href="#/genesis" data-jump="sec-env-steer">
+            <a class="genesis-teaser reveal" href="#/genesis/steer">
                 <div class="teaser-img"><img src="{_esc(_steer_src)}" alt="500 hPa map preview" loading="lazy" decoding="async"></div>
                 <div class="teaser-body">
                     <p data-i18n="steer.teaser">Which way would the large-scale flow carry a storm, and where is the cold air? 500 hPa height with the edge of the subtropical high (the 5880 line), and 850 hPa temperature and wind, now to +120 h.</p>
@@ -3436,7 +3438,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
             compare_btn = (f'<button class="ghost-btn" id="gen-compare-btn" aria-pressed="false">{ICONS["compare"]}'
                            f'<span data-i18n="genesis.compare">Compare models</span></button>')
             compare_html = f"""
-                <div class="compare" id="gen-compare" hidden>
+                <div class="compare" id="gen-compare" data-sec="compare" hidden>
                     <div class="compare-pickers">
                         <label><span class="pick-dot a"></span><select id="cmp-a" aria-label="Left model">{opts_a}</select></label>
                         <span class="compare-hint" data-i18n="genesis.compare.hint">Drag the divider to compare two models</span>
@@ -3564,8 +3566,8 @@ def generate_forecast_html(storms: list[dict], output_path: str,
             {cards_html}
             <div class="panel arch-detail" hidden>
                 <div class="panel-header"><span class="panel-icon">🗂️</span><span class="arch-title"></span></div>
-                <div class="arch-showdown"></div>
-                <div class="tm-controls arch-controls">
+                <div class="arch-showdown" data-sec="report"></div>
+                <div class="tm-controls arch-controls" data-sec="map">
                     <select class="arch-model" aria-label="Model"></select>
                     <span class="tm-init"><span data-i18n="arch.init">Init</span> <b class="arch-init-val"></b></span>
                     <input type="range" class="arch-slider" min="0" max="0" value="0" aria-label="Init">
@@ -3573,8 +3575,8 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 </div>
                 <div class="arch-map"></div>
                 <p class="map-note" data-i18n="note.arch.map">Thick colored line = the real JTWC track, colored by intensity &nbsp;·&nbsp; Orange = the selected run's ensemble-mean (or deterministic) forecast, with a dot every 24 h &nbsp;·&nbsp; Thin lines = all other runs of the same model, dim = older, bright = newer &nbsp;·&nbsp; Drag the slider to step through the runs</p>
-                <div class="arch-trend"></div>
-                <div class="arch-score"></div>
+                <div class="arch-trend" data-sec="trend"></div>
+                <div class="arch-score" data-sec="score"></div>
             </div>
             {season_html}
         </div>
@@ -3591,11 +3593,11 @@ def generate_forecast_html(storms: list[dict], output_path: str,
             </div>
             {_changelog_html()}
             <div class="about-grid">
-                <details class="panel fold-panel reveal about-scale" data-fold-phone open>
+                <details class="panel fold-panel reveal about-scale" data-sec="scale" data-fold-phone open>
                     <summary class="panel-header"><span class="panel-icon">🎨</span><span data-i18n="about.scale">Intensity categories</span></summary>
                     <div class="scale-table">{scale_rows}</div>
                 </details>
-                <div class="panel reveal about-read">
+                <div class="panel reveal about-read" data-sec="reading">
                     <div class="panel-header"><span class="panel-icon">🧭</span><span data-i18n="about.reading">Reading the maps</span></div>
                     <div class="read-list">
                         <details class="fold"><summary><h4 data-i18n="panel.sat">Satellite Loop (last 3 hours)</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.sat"></p></div></details>
@@ -3622,7 +3624,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                         <details class="fold"><summary><h4 data-i18n="nav.genesis">Genesis</h4></summary><div class="fold-body"><p class="map-note" data-i18n="note.genesis" data-i18n-source="Google DeepMind / ECMWF Open Data / NOAA NCEP"></p></div></details>
                     </div>
                 </div>
-                <details class="panel fold-panel reveal about-keys" data-fold-phone open>
+                <details class="panel fold-panel reveal about-keys" data-sec="keys" data-fold-phone open>
                     <summary class="panel-header"><span class="panel-icon">⌨️</span><span data-i18n="about.keys">Keyboard shortcuts</span></summary>
                     <div class="keys-list">
                         <div><span><kbd>1</kbd>–<kbd>{min(9, len(routes))}</kbd></span><span data-i18n="key.views">Switch pages</span></div>
@@ -3631,22 +3633,22 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                         <div><span><kbd>Esc</kbd></span><span data-i18n="key.esc">Close the enlarged image</span></div>
                     </div>
                 </details>
-                <details class="panel fold-panel reveal about-app" data-fold-phone open>
+                <details class="panel fold-panel reveal about-app" data-sec="app" data-fold-phone open>
                     <summary class="panel-header"><span class="panel-icon">📱</span><span data-i18n="about.app">Use it like an app</span></summary>
                     <p class="map-note" data-i18n="about.app.text">iPhone: open the site in Safari, tap Share → Add to Home Screen. Android: open it in Chrome, tap ⋮ → Add to home screen. It opens full screen like an app and always shows the latest forecast. Links shared on LINE or Facebook show a preview card with the latest map, storm name, intensity and update time.</p>
                 </details>
-                <div class="panel reveal disclaimer">
+                <div class="panel reveal disclaimer" data-sec="notice">
                     <div class="panel-header"><span class="panel-icon">⚠️</span><span data-i18n="about.notice">Notice</span></div>
                     <p data-i18n="about.disclaimer">Not for operational use. For official warnings, follow your national meteorological agency.</p>
                     <p class="map-note" data-i18n="about.prob">Probabilities on this site are the share of ensemble members that forecast an outcome — a measure of how much the models agree, not an official forecast probability. A deterministic run (AIFS-single, ECMWF HRES, AIGFS, GFS) is a single possible scenario.</p>
                 </div>
             </div>
-            <details class="panel fold-panel reveal about-alerts" data-fold-phone open>
+            <details class="panel fold-panel reveal about-alerts" data-sec="alerts" data-fold-phone open>
                 <summary class="panel-header"><span class="panel-icon">🔔</span><span data-i18n="about.alerts">Alerts</span></summary>
                 <p class="map-note" style="margin-top:0" data-i18n="about.alerts.text">New systems, naming, intensity-category changes, forecast shifts of 150 km or more and Taiwan landfall chance changes of 10 points or more, as soon as an update notices them.</p>
                 <p class="dl-row"><span data-i18n="about.alerts.sub">Subscribe:</span> <a href="feed.xml">RSS</a> · <a href="feed.json">JSON Feed</a></p>
             </details>
-            <details class="fold-sec" data-fold-phone open>
+            <details class="fold-sec" data-sec="models" data-fold-phone open>
                 <summary class="section-head reveal">
                     <h3 data-i18n="sec.models">Forecast models</h3>
                     <span class="legend-inline"><span class="model-state on"></span><span data-i18n="models.on">Output in this run</span></span>
@@ -3798,7 +3800,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
             <button class="theme-btn" id="lang-btn" title="Switch language / 切換語言"><span class="bi" aria-hidden="true">{ICONS["lang"]}</span><span class="bt">中文</span></button>
             <button class="theme-btn" id="tz-btn" title="UTC / Taiwan time (UTC+8)" aria-pressed="false"><span class="bi" aria-hidden="true">{ICONS["clock"]}</span><span class="bt">UTC</span></button>
             <span class="actions-break"></span>
-            <a class="version-badge" href="#/about" data-goto="changelog" title="What’s new / 更新內容">v{SITE_VERSION}</a>
+            <a class="version-badge" href="#/about/changelog" title="What’s new / 更新內容">v{SITE_VERSION}</a>
         </div>
         <div class="scroll-progress" aria-hidden="true"></div>
     </header>
@@ -5077,6 +5079,13 @@ html[lang^="zh"] .page-title { font-weight: 700; letter-spacing: 0; line-height:
 /* ── 區塊：上緣一條線，沒有框 ── */
 .panel { padding: 20px 0 0; background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; }
 .genesis-panel { border-top: 1px solid var(--border); }
+.sec-t { display: flex; align-items: center; gap: 2px; min-width: 0; } .sec-t:has(> .arch-sub) { margin-bottom: 12px; } .sec-t > .arch-sub { margin: 0; }
+.sec-link { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin: -4px 0; color: var(--text-3); }
+.sec-link:hover, .sec-link:focus-visible { color: var(--text); } .sec-link svg { width: 17px; height: 17px; }
+@media (pointer: coarse) { .sec-link { width: 44px; height: 44px; margin: -8px 0 -8px -4px; } }
+.env-tile, [data-sec] { scroll-margin-top: calc(var(--header-h) + 80px); }
+.toast { position: fixed; z-index: 400; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 11px 20px; background: var(--text); color: var(--bg); font-size: 15px; font-weight: 600; visibility: hidden; }
+.toast.on { visibility: visible; } @media (max-width: 900px) { .toast { bottom: calc(88px + env(safe-area-inset-bottom)); } }
 .panel-header { margin-bottom: 16px; padding: 0; border: 0; font-size: 1.3rem; font-weight: 700; letter-spacing: -.01em; }
 html[lang^="zh"] .panel-header { letter-spacing: 0; }
 .panel-icon { display: none; }
@@ -5332,7 +5341,7 @@ html[lang^="zh"] .panel-header { letter-spacing: 0; }
 .arch-card.active :is(.arch-meta, .arch-fig, .arch-fig b) { color: inherit; }
 .arch-live { background: none; color: inherit; padding: 0; letter-spacing: 0; font-size: 13px; font-weight: 500; text-decoration: none; }
 .arch-year { font-size: 1.3rem; color: var(--text); margin: 0 0 -28px; }
-.arch-detail .arch-map { border: 0; background: #000; } .arch-map.leaflet-container { background: #000; font: inherit; }
+.arch-detail .arch-map { border: 0; background: #000; isolation: isolate; }      /* 地圖的圖層不要蓋到頁首 */ .arch-map.leaflet-container { background: #000; font: inherit; }
 .arch-map .leaflet-bar, .arch-map .leaflet-bar a { border-radius: 0; background: #000; color: #fff; border-color: #333; box-shadow: none; }
 .arch-map .leaflet-bar { border: 1px solid #333; } .arch-map .leaflet-bar a:hover { background: #fff; color: #000; }
 .arch-map.leaflet-container .leaflet-control-attribution { background: #000; color: #8c8c8c; font-size: 12px; } .arch-map.leaflet-container .leaflet-control-attribution a { color: inherit; } .leaflet-attribution-flag { display: none !important; }
@@ -5386,7 +5395,7 @@ footer { border-top: 1px solid var(--border); margin: 0; padding: 32px 0 20px; p
     :root, [data-theme="light"] { --g0: 16px; }
     header { position: relative; padding: 10px var(--gut) 8px; gap: 6px 10px; }
     .page { padding: 28px var(--gut) 48px; gap: 36px; }
-    .storm-bar { top: 0; } .panel, .maps-grid { scroll-margin-top: 110px; }
+    .storm-bar { top: 0; } .panel, .maps-grid, .env-tile, [data-sec] { scroll-margin-top: 110px; }
     .storm-summary { grid-template-columns: minmax(0, 1fr); gap: 10px; } .storm-summary .ss-extras { grid-column: 1; grid-row: auto; margin-top: 8px; }
     .genesis-teaser { gap: 20px; }
     .bottom-nav { left: 0; right: 0; bottom: 0; gap: 0; padding: 0 0 env(safe-area-inset-bottom); background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; animation: none; }
@@ -5696,6 +5705,7 @@ const I18N = {
     'tab.int':          'Intensity',
     'tab.score':        'Verification',
     'mp.label':         'Model',
+    'link.copy': 'Copy a link to this section', 'link.copied': 'Link copied', 'link.failed': 'Could not copy. The link is in the address bar',
     'sp.label':         'Section',
     'env.ohc':          'Ocean heat content along the JTWC forecast track',
     'env.shear':        '200–850 hPa wind shear along the AIFS track',
@@ -6030,6 +6040,7 @@ const I18N = {
     'tab.int':          '強度',
     'tab.score':        '校驗',
     'mp.label':         '模式',
+    'link.copy': '複製這一區的連結', 'link.copied': '已複製這一區的連結', 'link.failed': '沒辦法自動複製，連結在網址列',
     'sp.label':         '區塊',
     'env.ohc':          '沿 JTWC 預報路徑的海洋熱含量',
     'env.shear':        '沿 AIFS 路徑的 200–850 hPa 垂直風切',
@@ -6399,29 +6410,122 @@ function viewFor(route) { return $$('.view').find(v => v.dataset.view === route)
 
 // 歷史頁裡打開的颱風也在網址上：#/archive/WP302026，可以分享、重新整理、按上一頁
 let archSync = null;                    // 歷史頁的腳本填：依網址打開或收起颱風
+const linkTo = r => '#/' + r;
+const hashPath = () => decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+function setHash(r) { try { history.replaceState(null, '', linkTo(r)); } catch (e) {} }
 function archiveId() {
-    const m = location.hash.match(/^#\/?archive\/([A-Z]{2}\d{6})$/);
+    const m = hashPath().match(/^archive\/([A-Z]{2}\d{6})(?:\/|$)/);
     return m && $(`.arch-card[data-arch="${m[1]}"]`) ? m[1] : null;
 }
 
 function parseHash() {
     // 颱風結束後颱風頁就沒了：以前分享的 #/storm/WP… 連結轉到它的歷史存檔
-    const old = location.hash.match(/^#\/?storm\/([A-Z]{2}\d{6})$/);
+    const old = hashPath().match(/^storm\/([A-Z]{2}\d{6})(?:\/|$)/);
     if (old && !ROUTES.includes('storm/' + old[1]) && $(`.arch-card[data-arch="${old[1]}"]`))
-        history.replaceState(null, '', '#/archive/' + old[1]);
+        setHash('archive/' + old[1]);
     if (archiveId()) return 'archive';
-    const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
-    if (ROUTES.includes(h)) return h;
-    if (h.startsWith('3d/') && ROUTES.includes('3d')) return '3d';                      // #/3d/tracks、#/3d/clouds
-    if (h.startsWith('archive/') && ROUTES.includes('archive')) return 'archive';      // 沒有這顆颱風：至少到歷史頁
+    const h = hashPath(), hit = ROUTES.find(r => h === r || h.startsWith(r + '/'));      // 後面可以再接區塊：#/genesis/steer
+    if (hit) return hit;
     if (h === 'storm') return ROUTES.find(r => r.startsWith('storm/')) || 'overview';
     return 'overview';
 }
+
+// 頁面裡的每個區塊也有網址：#/genesis/steer、#/storm/WP302026/ohc、#/archive/WP302026/trend、#/about/changelog。
+// 名稱＝data-sec，或 id「sec-…-名稱」的最後一段；颱風頁的分頁名稱（track、strike…）也可以用。
+const secName = el => (el.dataset.sec || el.id).split('-').pop();
+const secsOf = view => $$('[data-sec], [id^="sec-"]', view).filter(el => secName(el) !== 'tmap');      // 大地圖就是頁面開頭
+const secBox = el => el.closest('.env-tile, .genesis-panel') || el;
+function hashSec() {
+    const p = hashPath().split('/');
+    return p[0] === '3d' ? '' : p[p[0] === 'storm' || archiveId() ? 2 : 1] || '';
+}
+let secLock = null;                     // 剛跳到（或剛點）的區塊：使用者捲開之前，網址都算在它身上
+let secTimer = 0, secHold = true;       // 剛載入時先不改網址，等捲動位置恢復
+let savedY = null;                      // 自動重新整理前的捲動位置：有的話不跳到區塊開頭
+try { savedY = sessionStorage.getItem('scroll:' + location.hash); } catch (e) {}
+
+function openFolds(el) {
+    for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) if (!d.open) { d.open = true; d.dataset.user = '1'; }
+}
+// 切到那個分頁、打開收合的區塊，再捲過去；沒有這個區塊就回傳 false
+function goSec(view, name, still) {
+    let el = secsOf(view).find(x => secName(x) === name);
+    const pane = el && el.closest('.tab-pane'), key = pane ? pane.dataset.model : name;
+    const tab = $$('.storm-tab', view).find(b => b.dataset.model === key);
+    if (tab && !tab.classList.contains('active')) { switchModelTab(tab.dataset.track, key); onStormTab(tab); }
+    if (!el && tab) el = $('.panel', paneOf(view));
+    if (!el) return false;
+    if (el.id === 'gen-compare' && el.hidden) $('#gen-compare-btn').click();
+    openFolds(el);
+    const box = secBox(el);
+    if (!box.offsetParent) return false;
+    secLock = { name, y: null };
+    if (still) scrollSpy(); else jumpTo(box, view);
+    return true;
+}
+// 目前看到哪個區塊：上緣已經到「跳過去會停的位置」的最後一個
+function secNow(view) {
+    const arch = archiveId();
+    let act = '';
+    secsOf(view).forEach(el => {
+        const b = secBox(el);
+        if (!el.offsetParent || !b.offsetHeight || arch && !el.closest('.arch-detail')) return;
+        if (el.id === 'gen-compare' || b.getBoundingClientRect().top <= (parseFloat(getComputedStyle(b).scrollMarginTop) || 0) + 12) act = secName(el);
+    });
+    if (act) return act;
+    const tabs = $$('.storm-tab', view), i = tabs.findIndex(b => b.classList.contains('active'));
+    return i > 0 ? tabs[i].dataset.model : '';
+}
+// 捲動停下來才寫進網址（不增加上一頁的紀錄），所以網址列隨時可以複製
+function writeSec() {
+    const view = currentRoute && viewFor(currentRoute);
+    if (secHold || !view || !view.classList.contains('active') || $('.view.leaving') || currentRoute === '3d' || parseHash() !== currentRoute || !secsOf(view).length) return;
+    if (secLock && secLock.y === null) secLock.y = scrollY;
+    if (secLock && Math.abs(scrollY - secLock.y) > 40) secLock = null;
+    const name = secLock ? secLock.name : secNow(view), arch = archiveId();
+    const want = (arch ? 'archive/' + arch : currentRoute) + (name ? '/' + name : '');
+    if (hashPath() !== want) setHash(want);
+}
+// 區塊標題旁的連結鈕：按了就複製這一區的網址
+function addSecLinks(scope) {
+    secsOf(scope).forEach(el => {
+        const tile = el.closest('.env-tile');
+        if ($('.sec-link', tile || el)) return;
+        const h = tile ? $('.env-t', tile) : $('.panel-header > [data-i18n]:not(.panel-aside), .section-head h3, .arch-sub', el);
+        if (!h) return;
+        const base = el.closest('.arch-detail') ? 'archive/' + archiveId() : el.closest('.view').dataset.view;
+        const w = document.createElement('span'), a = document.createElement('a');
+        w.className = 'sec-t'; a.className = 'sec-link';
+        a.dataset.path = base + '/' + secName(el); a.href = linkTo(a.dataset.path);
+        a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4.5 4.5 0 0 0 6.4.4l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.4 1.4M14 10.5a4.5 4.5 0 0 0-6.4-.4l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.4-1.4"/></svg>'
+                    + `<span class="sr-only" data-i18n="link.copy">${t('link.copy')}</span>`;
+        h.replaceWith(w); w.append(h, a);
+    });
+}
+const secUrl = path => location.href.split('#')[0] + linkTo(path);
+let toastTimer = 0;
+function toast(msg) {
+    let el = $('.toast');
+    if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
+    el.textContent = msg; el.classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2200);
+}
+document.addEventListener('pointerover', e => { const a = e.target.closest && e.target.closest('.sec-link'); if (a) a.title = t('link.copy'); });
+document.addEventListener('click', async e => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (!a.classList.contains('sec-link')) { if (a.hash.length > 1 && a.hash === location.hash) syncHash(); return; }     // 網址沒變就不會有 hashchange
+    e.preventDefault();
+    const path = a.dataset.path, arch = archiveId();
+    if (!arch || path.startsWith('archive/' + arch)) { secLock = { name: path.split('/').pop(), y: null }; setHash(path); }
+    try { await navigator.clipboard.writeText(secUrl(path)); toast(t('link.copied')); } catch (err) { toast(t('link.failed')); }
+});
 
 function show(route, first) {
     if (route === currentRoute) return;
     const next = viewFor(route);
     if (!next) return;
+    secLock = null;
     const prevIdx = ROUTES.indexOf(currentRoute);
     const dir = ROUTES.indexOf(route) >= prevIdx ? 1 : -1;
     currentRoute = route;
@@ -6467,7 +6571,7 @@ function updateNav() {
         const on = a.dataset.route ? a.dataset.route === currentRoute
                  : (a.dataset.routePrefix && currentRoute && currentRoute.startsWith(a.dataset.routePrefix));
         a.classList.toggle('active', !!on);
-        if (on && a.dataset.routePrefix) a.setAttribute('href', '#/' + currentRoute);
+        if (on && a.dataset.routePrefix) a.setAttribute('href', linkTo(currentRoute));
     });
     updateTitle();
     requestAnimationFrame(updateIndicators);
@@ -6488,29 +6592,35 @@ function onViewShown(view) {
         if (on && on.offsetLeft + on.offsetWidth > seg.scrollLeft + seg.clientWidth)
             seg.scrollLeft = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2;
     });
-    if (pendingJump) {
-        const el = document.getElementById(pendingJump);
-        pendingJump = null;
-        if (el && view.contains(el)) jumpTo(el, view);
-    }
+    // 歷史頁打開颱風時由 open() 自己捲（內容要先抓下來）
+    const sec = !archiveId() && hashSec();
+    if (sec) goSec(view, sec, savedY !== null);
+    savedY = null;
 }
+// 捲到某個區塊；上面的圖或表格晚到、把它推下去時再捲一次，直到使用者自己動
+let jumpOff = null;
 function jumpTo(el, view) {
-    const go = () => el.scrollIntoView({ behavior: 'instant', block: 'start' });
-    const above = $$('img', view).filter(i => i.offsetParent && !i.complete && i.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
-    let moved = false;                  // 使用者自己捲了就不再搶
-    ['wheel', 'touchstart', 'keydown'].forEach(t => window.addEventListener(t, () => { moved = true; }, { once: true, passive: true }));
-    above.forEach(i => { i.loading = 'eager'; i.addEventListener('load', () => requestAnimationFrame(() => { if (!moved) go(); }), { once: true }); });
-    requestAnimationFrame(go);
+    if (jumpOff) jumpOff();
+    const go = () => { el.scrollIntoView({ behavior: 'instant', block: 'start' }); if (secLock) secLock.y = null; scrollSpy(); };
+    const ro = 'ResizeObserver' in window ? new ResizeObserver(go) : null, ev = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const off = jumpOff = () => { if (ro) ro.disconnect(); ev.forEach(k => window.removeEventListener(k, off)); clearTimeout(timer); if (jumpOff === off) jumpOff = null; };
+    const timer = setTimeout(off, 6000);
+    ev.forEach(k => window.addEventListener(k, off, { passive: true }));
+    $$('img', view).forEach(i => { if (i.offsetParent && !i.complete && i.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) i.loading = 'eager'; });
+    requestAnimationFrame(() => { go(); if (ro && jumpOff === off) ro.observe(view); });
 }
-let pendingJump = null;                 // 換頁後要捲到哪個區塊：<a href="#/genesis" data-jump="sec-…">
-document.addEventListener('click', e => { const a = e.target.closest('a[data-jump]'); if (a) pendingJump = a.dataset.jump; });
 
-window.addEventListener('hashchange', () => {
-    const route = parseHash(), same = route === currentRoute;
+function syncHash() {
+    const route = parseHash(), same = route === currentRoute, sec = hashSec();
     show(route, false);                                  // 換頁時由 onViewShown 同步
-    if (same && route === 'archive' && archSync) archSync();
-    if (same && route === '3d') View3D.route('3d');
-});
+    if (!same) return;
+    secLock = null;
+    if (route === '3d') { View3D.route('3d'); return; }
+    if (route === 'archive' && archSync) archSync();
+    if (archiveId()) return;
+    if (!sec || !goSec(viewFor(route), sec)) window.scrollTo({ top: 0, behavior: 'instant' });
+}
+window.addEventListener('hashchange', syncHash);
 
 // ── 滑動指示塊（頂部導覽列與模式分頁共用）─────────────────────────
 function placeIndicator(ind, target) {
@@ -6563,6 +6673,7 @@ async function loadFrags(scope, filter) {
             box.dataset.state = 'done';
             i18nIn(box);
             foldNotes(box);
+            addSecLinks(box.closest('.view'));
             requestAnimationFrame(updateIndicators);
         } catch (e) {
             box.dataset.state = 'failed';
@@ -6704,6 +6815,7 @@ function onStormTab(btn) {
     syncModelPick(view);
     requestAnimationFrame(() => { syncHeaderH(); refreshSubnavs(); scrollSpy(); });
     try { sessionStorage.setItem('tab:' + view.dataset.view, btn.dataset.model); } catch (e) {}
+    secLock = { name: btn === $('.storm-tab', view) ? '' : btn.dataset.model, y: null };
     const anchor = $('.storm-bar-anchor', view), bar = $('.storm-bar', view);
     if (anchor && bar) {
         const stuck = parseFloat(getComputedStyle(bar).top) || 0;
@@ -6936,7 +7048,9 @@ document.querySelectorAll('.bigmap').forEach(b => tmIO ? tmIO.observe(b) : initB
     }
     // keepY：重新整理後回到原本的捲動位置，不跳到颱風的開頭
     async function open(tid, card, keepY = null) {
-        if (openId === tid) { toBox(); return; }
+        const sec = hashSec(), arrive = () => { if (!sec || !goSec(view, sec)) toBox(); };
+        secLock = { name: sec, y: null };               // 內容還在抓的時候，先不要把網址改掉
+        if (openId === tid) { arrive(); return; }
         openId = tid;
         mark(card);
         view.dataset.title = `${card.querySelector('.arch-name').textContent} (${tid})`;
@@ -6961,7 +7075,8 @@ document.querySelectorAll('.bigmap').forEach(b => tmIO ? tmIO.observe(b) : initB
             const tb = trendEl.querySelector('.model-tab-btn[data-model="WN3-C"]');
             if (tb) switchModelTab(tb.dataset.track, 'WN3-C');
             requestAnimationFrame(updateIndicators);
-            if (keepY === null) toBox();
+            addSecLinks(box);
+            if (keepY === null) arrive();
             const [lib, d] = await Promise.all([loadLeaflet(), fetch(`archive/${tid}.json`).then(r => r.json())]);
             if (openId !== tid) return;
             L = lib; data = d;
@@ -6999,7 +7114,7 @@ document.querySelectorAll('.bigmap').forEach(b => tmIO ? tmIO.observe(b) : initB
     view.addEventListener('click', e => {
         const c = e.target.closest('.arch-card');
         if (!c) return;
-        const to = '#/archive/' + c.dataset.arch;
+        const to = linkTo('archive/' + c.dataset.arch);
         if (location.hash === to) archSync(); else location.hash = to;
     });
     let first = true;
@@ -7110,9 +7225,10 @@ document.addEventListener('change', e => {
     if (!sel) return;
     const sec = document.getElementById(sel.value);
     if (!sec) return;
-    const fold = sec.closest('details');
-    if (fold && !fold.open) fold.open = true;
-    sec.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    openFolds(sec);
+    secLock = { name: secName(sec), y: null };
+    secBox(sec).scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    scrollSpy();
 });
 function refreshSubnavs() {
     $$('.view.active').forEach(v => requestAnimationFrame(() => { syncSecPick(v); scrollSpy(); }));
@@ -7128,6 +7244,7 @@ function refreshSubnavs() {
 let spyRaf = 0;
 function scrollSpy() {
     spyRaf = 0;
+    clearTimeout(secTimer); secTimer = setTimeout(writeSec, 150);
     const view = currentRoute && viewFor(currentRoute);
     const sp = view && $('.sec-pick', view);
     if (sp && !sp.hidden) {
@@ -7137,7 +7254,7 @@ function scrollSpy() {
         let act = null;
         [...sel.options].forEach(o => {
             const sec = document.getElementById(o.value);
-            if (sec && sec.offsetParent && sec.getBoundingClientRect().top <= line) act = o.value;
+            if (sec && sec.offsetParent && secBox(sec).getBoundingClientRect().top <= line) act = o.value;
         });
         if (document.activeElement !== sel) { if (act) sel.value = act; else sel.selectedIndex = 0; }
         return;
@@ -7158,9 +7275,10 @@ document.addEventListener('click', e => {
     if (!b) return;
     const sec = document.getElementById(b.dataset.target);
     if (!sec) return;
-    const fold = sec.closest('details');
-    if (fold && !fold.open) fold.open = true;
-    sec.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    openFolds(sec);
+    secLock = { name: secName(sec), y: null };
+    secBox(sec).scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    scrollSpy();
 });
 // 展開／收合「背景與校驗」後，區塊位置變了，段落導覽重新標示
 document.addEventListener('toggle', e => {
@@ -7458,15 +7576,6 @@ const playerIO = ('IntersectionObserver' in window) ? new IntersectionObserver(e
 }, { threshold: 0.35 }) : null;
 
 document.addEventListener('click', e => {
-    // 頁首版本號 → 說明頁的「更新內容」：先換頁（連結本身處理），換好再捲過去
-    const go = e.target.closest('[data-goto]');
-    if (go) {
-        const id = go.dataset.goto, wait = currentRoute === 'about' ? 0 : 380;
-        setTimeout(() => {
-            const el = document.getElementById(id);
-            if (el) el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
-        }, wait);
-    }
     const ct = e.target.closest('.city-toggle');
     if (ct) {
         const open = ct.getAttribute('aria-expanded') !== 'true';
@@ -7576,6 +7685,7 @@ function initCompare() {
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         panel.classList.toggle('comparing', on);
         box.hidden = !on;
+        scrollSpy();
         if (on) { set(50); setTimeout(sweep, 350); }
         else requestAnimationFrame(updateIndicators);
     });
@@ -7685,7 +7795,7 @@ const Hero = (function () {
 const View3D = (function () {
     const host = $('#v3d');
     let api = null, loading = false, here = false;
-    const wantMode = () => (location.hash.match(/^#\/?3d\/(tracks|clouds)$/) || [])[1] || 'wind';
+    const wantMode = () => (hashPath().match(/^3d\/(tracks|clouds)$/) || [])[1] || 'wind';
     async function start() {
         loading = true;
         const wait = $('.v3d-wait', host);
@@ -7694,7 +7804,7 @@ const View3D = (function () {
             api = await m.mount(host, {
                 lang: currentLang, mode: wantMode(), active: SITE.globe.storms.length > 0,
                 // 目前的畫面寫進網址，可以分享、重新整理
-                onMode: k => { if (here) history.replaceState(null, '', k === 'wind' ? '#/3d' : '#/3d/' + k); },
+                onMode: k => { if (here) setHash(k === 'wind' ? '3d' : '3d/' + k); },
             });
             api.lang(currentLang);
             if (!here) api.pause();
@@ -8355,7 +8465,7 @@ document.addEventListener('keydown', e => {
     }
     if (/^[1-9]$/.test(e.key)) {
         const r = ROUTES[parseInt(e.key, 10) - 1];
-        if (r) { location.hash = '#/' + r; e.preventDefault(); }
+        if (r) { location.hash = linkTo(r); e.preventDefault(); }
         return;
     }
     const P = visiblePlayer();
@@ -8375,6 +8485,7 @@ if (!reduced()) $$('[data-count]').forEach(el => { if (!el.closest('.gauge')) el
 $$('.player').forEach(initPlayer);
 initStormTabs();
 initCompare();
+addSecLinks(document);
 staggerReveals();
 applyLang(currentLang, false);
 show(parseHash(), true);
@@ -8389,6 +8500,7 @@ window.addEventListener('load', () => {
         const k = 'scroll:' + location.hash, y = sessionStorage.getItem(k);
         if (y !== null) { sessionStorage.removeItem(k); window.scrollTo({ top: +y, behavior: 'instant' }); }
     } catch (e) {}
+    secHold = false; scrollSpy();
     updateIndicators();
     // 離線也能看最後一次更新的文字與資料；圖片不存快取，每次都拿最新的
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
