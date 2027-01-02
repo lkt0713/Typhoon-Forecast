@@ -51,19 +51,19 @@ export async function create(c, head) {
       e.stat.push({ h, n, spread: d.reduce((s, x) => s + x, 0) / n, close: d.filter(x => x <= 300).length / n, err: r && gap(r, m), m });
       if (n >= e.tr.length / 2) e.mean.push([h, ...m]);        // 剩下不到一半的成員就不畫平均
     }
-    e.g = new THREE.Group(); e.g.add(ribbon(e.tr, e.color, .85, .55, .25, 4), ribbon([e.mean], '#071223', 4.6, .8, .2, 5), ribbon([e.mean], e.color, 2.9, 1, .3, 6));
+    e.g = new THREE.Group(); e.g.add(ribbon(e.tr, e.color, .85, .55, .25, 4), ribbon([e.mean], '#000000', 4.6, .8, .2, 5), ribbon([e.mean], e.color, 2.9, 1, .3, 6));
     e.dots = new THREE.InstancedMesh(ball, new THREE.MeshBasicMaterial({ color: e.color }), e.tr.length); e.dots.frustumCulled = false; e.dots.renderOrder = 6;
     e.g.add(e.dots); group.add(e.g);
   }
-  on.JTWC = true; REAL.g = new THREE.Group(); REAL.g.add(ribbon([head.obs], '#071223', 4.4, .8, .2, 7), ribbon([head.obs], REAL.color, 2.7, 1, .4, 8)); const real = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: '#fff' })); real.renderOrder = 9; REAL.g.add(real); group.add(REAL.g);
+  on.JTWC = true; REAL.g = new THREE.Group(); REAL.g.add(ribbon([head.obs], '#000000', 4.4, .8, .2, 7), ribbon([head.obs], REAL.color, 2.7, 1, .4, 8)); const real = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: '#fff' })); real.renderOrder = 9; REAL.g.add(real); group.add(REAL.g);
   // 目前時間的平面，和四個角的時間柱
-  const plane = new THREE.Group(), pm = new THREE.Mesh(new THREE.PlaneGeometry(box4[1] - box4[0], box4[3] - box4[2]).rotateX(-Math.PI / 2).translate((box4[0] + box4[1]) / 2, 0, (box4[2] + box4[3]) / 2), new THREE.MeshBasicMaterial({ color: '#62b6ff', transparent: true, opacity: .07, depthWrite: false, side: THREE.DoubleSide }));
+  const plane = new THREE.Group(), pm = new THREE.Mesh(new THREE.PlaneGeometry(box4[1] - box4[0], box4[3] - box4[2]).rotateX(-Math.PI / 2).translate((box4[0] + box4[1]) / 2, 0, (box4[2] + box4[3]) / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .07, depthWrite: false, side: THREE.DoubleSide }));
   const corner = [[0, 2], [1, 2], [1, 3], [0, 3]].map(([a, b]) => new THREE.Vector3(box4[a], 0, box4[b]));
-  plane.add(pm, new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corner), new THREE.LineBasicMaterial({ color: '#62b6ff', transparent: true, opacity: .75 }))); group.add(plane);
-  const posts = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(corner.flatMap(p => [p, p.clone().setY(TOP)])), new THREE.LineBasicMaterial({ color: '#a9bfd4', transparent: true, opacity: .25 })); group.add(posts);
+  plane.add(pm, new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corner), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: .75 }))); group.add(plane);
+  const posts = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(corner.flatMap(p => [p, p.clone().setY(TOP)])), new THREE.LineBasicMaterial({ color: '#b4b4b4', transparent: true, opacity: .25 })); group.add(posts);
 
   const mine = f => () => c.active() && f(), days = [2, 4, 6, 8, 10].filter(d => d * 24 <= HOURS);
-  for (const d of days) { const g = c.tag('level', () => c.leftCorner(Y(d * 24) * c.uRise.value, box4), mine(() => c.polar() > .35)); g.up = true; g.e.style.color = '#a9bfd4'; g.say = () => c.t('day')(d); }
+  for (const d of days) { const g = c.tag('level', () => c.leftCorner(Y(d * 24) * c.uRise.value, box4), mine(() => c.polar() > .35)); g.up = true; g.e.style.color = '#b4b4b4'; g.say = () => c.t('day')(d); }
   let here = null; const rt = c.tag('storm', () => [X(here[1]), Y(hourU.value) * c.uRise.value + .06, Z(here[0])], mine(() => here && on.JTWC)); rt.mid = true; rt.first = true; rt.say = () => c.t('real');
 
   const box = c.panel;

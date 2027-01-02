@@ -138,14 +138,13 @@ export async function mount(host, opt = {}) {
   function drawMap(land) {
     const c = document.createElement('canvas'); c.width = 2048; c.height = Math.round(2048 * D / W);
     const g = c.getContext('2d'), px = lon => (lon - 95) / 85 * c.width, py = lat => (52 - lat) / 52 * c.height;
-    const sea = g.createRadialGradient(c.width * .5, c.height * .55, 0, c.width * .5, c.height * .55, c.width * .62);
-    sea.addColorStop(0, '#10375c'); sea.addColorStop(1, '#0a2039'); g.fillStyle = sea; g.fillRect(0, 0, c.width, c.height);
-    g.strokeStyle = 'rgba(169,191,212,.16)'; g.lineWidth = 1.5; g.beginPath();
+    g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1.5; g.beginPath();
     for (let o = 100; o < 180; o += 10) { g.moveTo(px(o), 0); g.lineTo(px(o), c.height); }
     for (let a = 10; a < 52; a += 10) { g.moveTo(0, py(a)); g.lineTo(c.width, py(a)); }
     g.stroke();
     const ring = r => { for (let i = 0; i < r.length; i += 2) g[i ? 'lineTo' : 'moveTo'](px(r[i]), py(r[i + 1])); g.closePath(); };
-    g.fillStyle = '#2b4a5f'; g.strokeStyle = '#7fa3bd'; g.lineWidth = 2; g.lineJoin = 'round';
+    g.fillStyle = '#242424'; g.strokeStyle = '#a0a0a0'; g.lineWidth = 2; g.lineJoin = 'round';
     for (const p of land) { g.beginPath(); ring(p.ring); (p.holes || []).forEach(ring); g.fill('evenodd'); g.stroke(); }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const m = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ map: tex })); m.rotation.x = -Math.PI / 2; m.visible = mode !== 'clouds'; mapMesh = m; crop(); world.add(m);
@@ -222,7 +221,7 @@ export async function mount(host, opt = {}) {
   }
   // 探針：三層平均風的箭頭
   const pin = new THREE.Group(); wind.add(pin);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 1, 6).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: '#dcebf9', transparent: true, opacity: .7 })); pin.add(pole);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 1, 6).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .7 })); pin.add(pole);
   for (const l of LEVELS) {
     l.arrow = new THREE.Group(); const m = new THREE.MeshBasicMaterial({ color: l.color });
     l.shaft = new THREE.Mesh(new THREE.CylinderGeometry(.024, .024, 1, 10).rotateX(Math.PI / 2).translate(0, 0, .5), m); l.tip = new THREE.Mesh(new THREE.ConeGeometry(.075, .17, 16).rotateX(Math.PI / 2), m);

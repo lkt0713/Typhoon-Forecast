@@ -7,7 +7,7 @@ import pandas as pd  # type: ignore
 from datetime import datetime, timedelta, timezone
 
 # 網站版號，顯示在頁首語言切換鈕右邊。改版時只動這裡 —— HTML 由 f-string 取值。
-SITE_VERSION = "7.6.3"
+SITE_VERSION = "8.0.0"
 
 # 與 forecast.py 的 COLOR_MAP 同一組色票（灰→藍→綠→琥珀→橘→紅→紫），
 # 網頁上的字卡顏色才會跟地圖上的點對得起來。改色時兩邊要一起改。
@@ -1908,7 +1908,7 @@ def _load_archive(docs_dir: str) -> list[dict]:
 # 也可用環境變數 SITE_URL 覆寫（例如改用自訂網域時）
 SITE_NAME = "Pillar's Tropical Cyclone Forecast"
 SITE_SHORT_NAME = "颱風預報"
-APP_BG = '#071320'          # 深色主題的底色，也是主畫面啟動畫面的底色
+APP_BG = '#000000'          # 深色主題的底色，也是主畫面啟動畫面的底色
 SHARE_IMAGE = 'share.png'   # 1200×630，Open Graph 建議尺寸
 APP_ICONS = (('icon-192.png', 192), ('icon-512.png', 512), ('apple-touch-icon.png', 180))
 
@@ -2008,18 +2008,19 @@ def _version_images(html: str, docs_dir: str) -> str:
 
 
 WEB3D_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web3d')
+WEBMAP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'webmap')
 
 
-def _write_3d_assets(docs_dir: str) -> str:
-    """把 web3d/（3D Beta 頁的程式與 In-Fa 範例）複製到 docs/3d/，回傳程式的網址（帶內容雜湊）。
+def _write_modules(src_dir: str, docs_dir: str, sub: str, entry: str) -> str:
+    """把 src_dir 裡的檔案（JS 模組、資料、字型）複製到 docs/{sub}/，回傳 entry 的網址（帶內容雜湊）。
 
-    模組互相引用的網址也加上同一個雜湊，改版後瀏覽器才不會新舊檔混用。即時資料由 view3d.py 寫在同一個資料夾。"""
+    模組互相引用的網址也加上同一個雜湊，改版後瀏覽器才不會新舊檔混用。"""
     import hashlib
-    out = os.path.join(docs_dir, '3d')
+    out = os.path.join(docs_dir, sub)
     os.makedirs(out, exist_ok=True)
     files = {}
-    for fn in sorted(os.listdir(WEB3D_DIR)):
-        with open(os.path.join(WEB3D_DIR, fn), 'rb') as fh:
+    for fn in sorted(os.listdir(src_dir)):
+        with open(os.path.join(src_dir, fn), 'rb') as fh:
             files[fn] = fh.read()
     h = hashlib.sha1()
     for data in files.values():
@@ -2032,7 +2033,17 @@ def _write_3d_assets(docs_dir: str) -> str:
         if not (os.path.exists(path) and open(path, 'rb').read() == data):
             with open(path, 'wb') as fh:
                 fh.write(data)
-    return f'3d/view.js?v={ver}'
+    return f'{sub}/{entry}?v={ver}'
+
+
+def _write_3d_assets(docs_dir: str) -> str:
+    """3D Beta 頁的程式與 In-Fa 範例。即時資料由 view3d.py 寫在同一個資料夾。"""
+    return _write_modules(WEB3D_DIR, docs_dir, '3d', 'view.js')
+
+
+def _write_map_assets(docs_dir: str) -> str:
+    """颱風頁大地圖、三種精細度的海岸線（GSHHG）與字型（Archivo）。"""
+    return _write_modules(WEBMAP_DIR, docs_dir, 'map', 'bigmap.js')
 
 
 def _write_static_assets(docs_dir: str) -> str:
@@ -2123,6 +2134,18 @@ CAVEAT_INTENSITY = "Read the intensities here as a trend, not as a forecast of p
 # 新版本加在最前面；第一筆的版本號必須等於 SITE_VERSION（tests/test_site.py 會檢查）。
 # 每點是 (中文, English)，寫給使用者看：說「看得到什麼」，不寫檔名與程式細節。
 CHANGELOG = [
+    ('8.0.0', '2027-01-02', [
+        ('整個網站換成黑底：沒有卡片和毛玻璃，改用細線和大字，選到的項目是白色方塊；淺色主題是同一套的反白',
+         'The whole site is now black, with thin lines and large type instead of glass cards. Whatever is selected is a solid white block. The light theme is the same design inverted'),
+        ('颱風頁最上面改成大張的互動地圖，路徑依強度上色；下面的強度圖就是時間軸，左右拖曳可以看每個成員在那個時間的位置',
+         'Storm pages open with a large interactive map, with tracks colored by intensity. The intensity chart below it is the time slider: drag it to see where every member is at that time'),
+        ('點地圖上任何地方，看有多少成員會通過 1°（約 111 公里）以內、大約什麼時候抵達',
+         'Tap anywhere on the map to see how many members pass within 1° (about 111 km) and roughly when'),
+        ('海岸線換成高解析資料，離島和潟湖都看得清楚',
+         'High-resolution coastlines, so small islands and lagoons are clear'),
+        ('強度分級不管中英文都用英文（Category 1–5）',
+         'Intensity categories are in English (Category 1–5) in both languages'),
+    ]),
     ('7.6.3', '2027-01-02', [
         ('修正全球都沒有颱風時，GEFS 從生成潛勢頁消失的問題',
          'Fixed GEFS disappearing from the Genesis page when there are no active storms anywhere'),
@@ -2599,7 +2622,12 @@ def generate_forecast_html(storms: list[dict], output_path: str,
         }
 
     def _title(info):
-        return info['name'] or info['id']
+        return str(info['name'] or info['id']).title() if info['name'] else info['id']
+
+    def _now(i):        # 現況一行：風速、分級、位置
+        return (f'<b>{i["wind"]:.0f} kt</b>' if i['wind'] is not None else '') + (
+            f'<span class="cat-i" style="--c:{i["color"]}"><span data-i18n="catname.{i["cat"]}">{i["cat"]}</span></span>'
+            f'<span>{_esc(i["pos"])}</span>')
 
     # 主視覺以最強的一顆為主角（風速未知的排最後）
     lead = max(infos.values(), key=lambda i: i['wind'] if i['wind'] is not None else -1) if infos else None
@@ -2661,7 +2689,6 @@ def generate_forecast_html(storms: list[dict], output_path: str,
     if lead:
         hero_rgb = _hex_rgb(lead['color'], 0.35)
         hero_strength = min(1.0, max(0.15, ((lead['wind'] or 30) - 20) / 120))
-        _wind = lambda i: f"{i['wind']:.0f} kt" if i['wind'] is not None else "— kt"
         _subk = 'hero.live.sub1' if len(infos) == 1 else 'hero.live.sub'
         hero_sub = (f'<p class="hero-sub" data-i18n="{_subk}" data-i18n-count="{len(infos)}"\n'
                     f'                   data-i18n-models="{len(active_models)}">{len(infos)} active system{"" if len(infos) == 1 else "s"} · '
@@ -2672,38 +2699,25 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                        if _genesis_entries else '')
         if len(infos) == 1:
             hero_inner = f"""
-                <div class="eyebrow"><span class="live-dot"></span><span data-i18n="hero.eyebrow.live">Now tracking</span></div>
-                <h2 class="hero-title storm-name split" style="--glow:{lead['color']}">{_esc(_title(lead))}</h2>
-                <p class="hero-lead">
-                    <span class="cat-pill" style="background:{lead['color']};color:{lead['text']}">{lead['cat']}</span>
-                    <span data-i18n="catname.{lead['cat']}">{lead['cat']}</span>
-                    <span class="sep">·</span><span class="mono">{_wind(lead)}</span>
-                    <span class="sep">·</span><span class="mono">{_esc(lead['pos'])}</span>
-                </p>
+                <h2 class="hero-title storm-name">{_esc(_title(lead))}</h2>
+                <p class="hero-lead">{_now(lead)}</p>
                 {glance}
                 {hero_sub}
                 <div class="hero-cta">
-                    <a class="btn-primary" href="#/storm/{_esc(lead['id'])}"><span data-i18n="hero.cta.storm">Open forecast</span> <span aria-hidden="true">→</span></a>
+                    <a class="btn-primary" href="#/storm/{_esc(lead['id'])}"><span data-i18n="hero.cta.storm">Open forecast</span></a>
                     {genesis_btn}
                 </div>"""
         else:
-            # 同時有好幾顆：標題放所有颱風的名字，底下每顆一列（強度、風速、位置），整列連到該颱風頁。
-            # 依強度排，最強的在前（與 lead 相同）
+            # 同時有好幾顆：依強度由上往下，最強的字最大，整列連到該颱風頁（與 lead 相同）
             ranked = sorted(infos.values(), key=lambda i: i['wind'] if i['wind'] is not None else -1, reverse=True)
             rows = "".join(f"""
-                    <li><a href="#/storm/{_esc(i['id'])}">
-                        <span class="hs-name storm-name">{_esc(_title(i))}</span>
-                        <span class="cat-pill" style="background:{i['color']};color:{i['text']}">{i['cat']}</span>
-                        <span data-i18n="catname.{i['cat']}">{i['cat']}</span>
-                        <span class="sep">·</span><span class="mono">{_wind(i)}</span>
-                        <span class="sep">·</span><span class="mono">{_esc(i['pos'])}</span>
-                        <span class="hs-go" aria-hidden="true">→</span>
-                    </a></li>""" for i in ranked)
+                    <li><a href="#/storm/{_esc(i['id'])}"><span class="hn storm-name">{_esc(_title(i))}</span>
+                        <span class="hn-meta">{_now(i)}</span></a></li>""" for i in ranked)
             hero_inner = f"""
-                <div class="eyebrow"><span class="live-dot"></span><span data-i18n="hero.eyebrow.multi" data-i18n-count="{len(infos)}">Now tracking {len(infos)} storms</span></div>
-                <h2 class="hero-title storm-name split" style="--glow:{lead['color']}">{' · '.join(_esc(_title(i)) for i in ranked)}</h2>
-                <ul class="hero-storms">{rows}
+                <h2 class="sr-only" data-i18n="hero.eyebrow.multi" data-i18n-count="{len(infos)}">Now tracking {len(infos)} storms</h2>
+                <ul class="hero-names">{rows}
                 </ul>
+                {glance}
                 {hero_sub}
                 {f'<div class="hero-cta">{genesis_btn}</div>' if genesis_btn else ''}"""
     else:
@@ -2713,11 +2727,10 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                      '<p class="hero-sub" data-i18n="hero.quiet.sub">No active tropical cyclones right now. The genesis outlook shows '
                      'where ensemble members hint at something forming next.</p>')
         hero_inner = f"""
-                <div class="eyebrow"><span class="calm-dot"></span><span data-i18n="hero.eyebrow.quiet">Western Pacific · Monitoring</span></div>
-                <h2 class="hero-title split" data-i18n="hero.quiet.title">All quiet in the Western Pacific</h2>
+                <h2 class="hero-title" data-i18n="hero.quiet.title">All quiet in the Western Pacific</h2>
                 {quiet_sub}
                 <div class="hero-cta">
-                    {'<a class="btn-primary" href="#/genesis"><span data-i18n="hero.cta.genesis">Genesis outlook</span> <span aria-hidden="true">→</span></a>' if _genesis_entries else ''}
+                    {'<a class="btn-primary" href="#/genesis"><span data-i18n="hero.cta.genesis">Genesis outlook</span></a>' if _genesis_entries else ''}
                     <a class="btn-ghost" href="#/about" data-i18n="nav.about">About</a>
                 </div>"""
 
@@ -2728,7 +2741,6 @@ def generate_forecast_html(storms: list[dict], output_path: str,
             <div class="hero-inner">
                 {hero_inner}
             </div>
-            <div class="scroll-cue" aria-hidden="true"><span></span></div>
         </div>"""
 
     genesis_teaser = ""
@@ -2751,7 +2763,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 <div class="teaser-body">
                     {_teaser_text}
                     <div class="g-meters">{meters}</div>
-                    <span class="tile-cta" data-i18n="genesis.open">Explore outlook →</span>
+                    <span class="tile-cta" data-i18n="genesis.open">Explore outlook</span>
                 </div>
             </a>"""
 
@@ -2776,7 +2788,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                 <div class="teaser-img"><img src="{_esc(_steer_src)}" alt="500 hPa map preview" loading="lazy" decoding="async"></div>
                 <div class="teaser-body">
                     <p data-i18n="steer.teaser">Which way would the large-scale flow carry a storm, and where is the cold air? 500 hPa height with the edge of the subtropical high (the 5880 line), and 850 hPa temperature and wind, now to +120 h.</p>
-                    <span class="tile-cta" data-i18n="steer.open">View upper-air maps →</span>
+                    <span class="tile-cta" data-i18n="steer.open">View upper-air maps</span>
                 </div>
             </a>"""
 
@@ -2814,23 +2826,6 @@ def generate_forecast_html(storms: list[dict], output_path: str,
         model_names = info['models']
         multi_model = len(models) > 1
         key_prefix = _esc(track_id)
-
-        # 其他颱風的切換列（兩顆以上才顯示）
-        switcher = ""
-        if len(infos) > 1:
-            links = "".join(
-                f'<a class="switch-chip{" active" if o["id"] == track_id else ""}" href="#/storm/{_esc(o["id"])}">'
-                f'<span class="nav-dot" style="--c:{o["color"]}"></span><span class="storm-name">{_esc(_title(o))}</span></a>'
-                for o in infos.values())
-            switcher = f'<div class="storm-switch reveal">{links}</div>'
-
-        kt_txt = f"{info['wind']:.0f}" if info['wind'] is not None else ''
-        # 現況數字（風速、氣壓、位置、觀測時間）直接放在颱風卡片裡，不另外排一列卡片
-        key_html = ('<div class="storm-key">'
-                    + (f'<span><b>{kt_txt}</b>kt</span>' if kt_txt else '')
-                    + (f'<span><b>{info["pressure"]:.0f}</b>hPa</span>' if info['pressure'] is not None else '')
-                    + f'<span class="sk-meta">{_esc(info["pos"])} · <span data-i18n="stat.time">Obs time</span> {_esc(info["time"])}</span>'
-                    + '</div>')
 
         sections = []   # (目標 id, i18n key, 預設文字)
 
@@ -3150,53 +3145,40 @@ def generate_forecast_html(storms: list[dict], output_path: str,
             score_html = (f'<div class="lazy-frag" data-src="frag/{_esc(track_id)}_score.html" data-sec="{sec_id}">'
                           f'<p class="map-note frag-state" data-i18n="frag.loading">Loading…</p></div>')
 
-        tmap_html = ""
+        # 颱風名字與現況；其他颱風的名字排在旁邊，點了換頁
+        names_html = "".join(
+            f'<h2 class="storm-name">{_esc(_title(o))}</h2>' if o['id'] == track_id else
+            f'<a class="storm-name" href="#/storm/{_esc(o["id"])}">{_esc(_title(o))}</a>' for o in infos.values())
+        head_html = (f'<div class="bm-head"><div class="bm-storms">{names_html}</div>'
+                     f'<p class="bm-now">{_now(info)}'
+                     + (f'<span>{info["pressure"]:.0f} hPa</span>' if info['pressure'] is not None else '')
+                     + f'<span><span data-i18n="stat.time">Obs time</span> {_esc(info["time"])}</span></p></div>')
+        tmap_html = f'<div class="bm-bare">{head_html}</div>'
         _tj = next((m.get('tracks_json') for m in models
                     if isinstance(m, dict) and m.get('tracks_json')), '')
         if _tj and os.path.exists(_tj):
-            # 互動地圖放在颱風頁最上面、颱風卡片旁邊（手機排在卡片下面）：一進來就是所有模式的平均路徑，
-            # 預設畫到 +48 小時（之後虛線）；有勾選的模式都畫成員、成員點與 67% 範圍
-            sec_id = f"sec-{key_prefix}-tmap"
+            # 大地圖（webmap/bigmap.js）：系集路徑＋強度圖，強度圖就是時間軸。白線是 JTWC 實際路徑（歷史存檔裡有）
+            obs = []
+            try:
+                with open(os.path.join(os.path.dirname(output_path) or '.', 'archive', f'{track_id}.json'), encoding='utf-8') as fh:
+                    obs = [o[:4] for o in json.load(fh).get('obs') or []]
+            except (OSError, ValueError):
+                pass
             tmap_html = f"""
-            <div class="panel storm-map reveal" id="{sec_id}">
-                <div class="track-map tm-cmp" data-src="{_esc(os.path.basename(_tj))}" data-all="1">
-                    <div class="tm-head">
-                        <span data-i18n="panel.tmap">Interactive Track Map</span>
-                        <span class="tm-init"><span data-i18n="tmap.init">Init</span> <b class="tm-init-val"></b></span>
-                    </div>
-                    <div class="tm-stage">
-                        <div class="tm-map"></div>
-                        <span class="tm-chips"></span>
-                    </div>
-                    <div class="tm-time">
-                        <button type="button" class="pc-btn tm-play" data-i18n="tmap.play" data-i18n-attr="title" title="Play"><span class="ic-play">{ICONS['play']}</span><span class="ic-pause">{ICONS['pause']}</span></button>
-                        <button type="button" class="pc-btn tm-step" data-step="-6" data-i18n="pl.prev" data-i18n-attr="title" title="Previous">{ICONS['prev']}</button>
-                        <button type="button" class="pc-btn tm-step" data-step="6" data-i18n="pl.next" data-i18n-attr="title" title="Next">{ICONS['next']}</button>
-                        <div class="tm-slider">
-                            <input type="range" class="tm-hour" min="0" max="120" step="6" value="48" aria-label="Forecast hour">
-                            <div class="tm-ticks" aria-hidden="true"></div>
-                        </div>
-                        <span class="tm-hour-val mono"></span>
-                    </div>
-                    <details class="tm-opts">
-                        <summary data-i18n="tmap.opts">Map options</summary>
-                        <div class="tm-controls">
-                            <label class="tm-focus"><span data-i18n="mp.label">Model</span> <select class="tm-model" aria-label="Model"></select></label>
-                            <label><input type="checkbox" class="tm-members" checked> <span data-i18n="tmap.members">Members</span></label>
-                            <label><input type="checkbox" class="tm-mean" checked> <span data-i18n="tmap.mean">Mean</span></label>
-                            <label class="tm-det-wrap"><input type="checkbox" class="tm-det"> <span data-i18n="tmap.det">Deterministic</span></label>
-                            <label><input type="checkbox" class="tm-full"> <span data-i18n="tmap.full">Full tracks</span></label>
-                            <button type="button" class="ghost-btn tm-cmp-btn" aria-pressed="true">{ICONS["compare"]}<span data-i18n="tmap.compare">Compare models</span></button>
-                        </div>
-                        <div class="run-picks tm-runs" role="group" aria-label="Init"></div>
-                        <p class="map-note" data-i18n="note.tmap">
-                    Drag / scroll to zoom &nbsp;·&nbsp; Hover a line for member, time (UTC) and wind &nbsp;·&nbsp;
-                    Member colors = intensity &nbsp;·&nbsp; Compare: pick any models, one color each, dashed = deterministic &nbsp;·&nbsp; Init buttons switch every model to the same run
-                    &nbsp;·&nbsp; Untick "Full tracks" to scrub by forecast hour: tracks are drawn up to that hour and a dot marks where every member puts the center then, so the spread of dots is the position uncertainty
-                        </p>
-                    </details>
-                </div>
-            </div>"""
+        <div class="bigmap" id="sec-{key_prefix}-tmap" data-src="{_esc(os.path.basename(_tj))}" data-obs="{_esc(json.dumps(obs))}">
+            <div class="bm-stage">
+                <div class="bm-box"><div class="bm-map" role="application"></div><canvas class="bm-base" aria-hidden="true"></canvas><canvas class="bm-tracks" aria-hidden="true"></canvas>
+                    <div class="bm-zoom"><button type="button" data-z="1"></button><button type="button" data-z="-1"></button><button type="button" data-z="0"></button></div></div>
+                {head_html}
+                <div class="bm-models" role="group"></div>
+                <section class="bm-place" aria-live="polite"></section>
+            </div>
+            <div class="bm-deck">
+                <div class="bm-read"><button class="bm-play" type="button"></button><p class="bm-when"></p><p class="bm-say" data-i18n="frag.loading">Loading…</p><div class="bm-show" role="group"></div></div>
+                <div class="bm-plume" role="slider" tabindex="0" aria-valuemin="0"><canvas class="bm-pc" aria-hidden="true"></canvas></div>
+                <div class="bm-foot"><div class="bm-runs" role="group"></div><p class="bm-credit"></p></div>
+            </div>
+        </div>"""
 
         mine_html = ""
         if _tj and os.path.exists(_tj):
@@ -3393,23 +3375,9 @@ def generate_forecast_html(storms: list[dict], output_path: str,
 
         storm_views.append(f"""
     <section class="view" data-view="storm/{key_prefix}" data-title="{_esc(_title(info))}">
+        {tmap_html}
         <div class="page">
-            {switcher}
-            <div class="storm-top{'' if tmap_html else ' no-map'}">
-                <div class="storm-hero reveal" style="--cat:{info['color']}">
-                    <div class="swirl" aria-hidden="true"></div>
-                    <div class="storm-hero-main">
-                        <div class="storm-badges">
-                            <span class="badge-cat" style="background:{info['color']};color:{info['text']};"><span data-i18n="catname.{info['cat']}">{info['cat']}</span></span>
-                            <span class="badge-id">{_esc(track_id)}</span>
-                        </div>
-                        <h2 class="storm-title storm-name">{_esc(_title(info))}</h2>
-                        {key_html}
-                        {summary_html}
-                    </div>
-                </div>
-                {tmap_html}
-            </div>
+            {summary_html}
             <div class="storm-bar-anchor"></div>
             {storm_bar}
             {pane_html}
@@ -3594,7 +3562,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
                     <label><input type="checkbox" class="arch-all" checked> <span data-i18n="arch.all">Show every run</span></label>
                 </div>
                 <div class="arch-map"></div>
-                <p class="map-note" data-i18n="note.arch.map">Thick colored line = the real JTWC track, colored by intensity &nbsp;·&nbsp; Orange = the selected run's ensemble-mean (or deterministic) forecast, with a dot every 24 h &nbsp;·&nbsp; Thin lines = all other runs of the same model, light = older, dark = newer &nbsp;·&nbsp; Drag the slider to step through the runs</p>
+                <p class="map-note" data-i18n="note.arch.map">Thick colored line = the real JTWC track, colored by intensity &nbsp;·&nbsp; Orange = the selected run's ensemble-mean (or deterministic) forecast, with a dot every 24 h &nbsp;·&nbsp; Thin lines = all other runs of the same model, dim = older, bright = newer &nbsp;·&nbsp; Drag the slider to step through the runs</p>
                 <div class="arch-trend"></div>
                 <div class="arch-score"></div>
             </div>
@@ -3739,6 +3707,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
     site_data = {
         'icons': {k: ICONS[k] for k in ('moon', 'sun', 'lang', 'clock')},      # 頁首按鈕（JS 換文字時一起重畫）
         'routes': routes,
+        'map': _write_map_assets(docs_dir),       # 大地圖的程式（第一次看到颱風頁才載入）
         'archiveOrder': ARCHIVE_MODEL_ORDER,
         'updatedIso': updated_iso,
         'hero': {'rgb': hero_rgb, 'strength': round(hero_strength, 3)},
@@ -3783,7 +3752,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
     {share_meta}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&display=swap">
+    <link rel="preload" href="map/archivo.woff2" as="font" type="font/woff2" crossorigin>
     <title>Pillar's Tropical Cyclone Forecast | {_esc(title_track_ids)}</title>
     <script>
     // 在第一次繪製前就決定主題（預設黑底，使用者切過就沿用上次的選擇），避免閃一下
@@ -3926,7 +3895,7 @@ _CSS = r"""
     --shadow-lg: 0 20px 60px rgba(22,50,79,.16);
     --btn-bg:    linear-gradient(135deg,#1b5c94,#2e86c8);
     --glass:     rgba(255,255,255,.74);
-    --header-h:  64px;
+    --header-h:  56px;
     --radius:    16px;
     --ease-out:  cubic-bezier(.16,1,.3,1);
     --ease-spring: cubic-bezier(.34,1.56,.64,1);
@@ -4426,24 +4395,6 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
 /* 「臺灣本島」字數比城市名多，縮小一點免得把第一欄撐寬 */
 .city-table td.c-name[data-i18n="city.tw_landfall"] { font-size: .82em; }
 .city-table td.c-nil { color: var(--text-2); background: var(--surface-2); font-weight: 500; }
-.track-map .tm-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 10px; font-size: .88em; color: var(--text-2); }
-.track-map select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 6px 10px; font: inherit; font-weight: 700; }
-.track-map .tm-init { color: var(--text-2); }
-.track-map .tm-init b { color: var(--text); font-weight: 700; }
-.track-map label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
-.track-map .tm-chips { display: none; flex-wrap: wrap; gap: 6px; }
-.track-map.tm-cmp .tm-chips { display: inline-flex; }
-.track-map .tm-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; transition: all .2s; }
-.track-map .tm-chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
-.track-map .tm-chip:hover { color: var(--text); border-color: var(--text); }
-.track-map .tm-chip[aria-pressed="true"] { color: var(--text); border-color: var(--c); }
-.track-map .tm-chip[aria-pressed="true"] i { background: var(--c); }
-.track-map .tm-chip-all i { display: none; }
-.track-map .tm-chip-all[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
-.track-map .tm-cmp-btn { padding: 6px 12px; box-shadow: none; }
-.track-map .tm-chip.tm-na { opacity: .35; text-decoration: line-through; cursor: not-allowed; }
-.track-map .tm-msg { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 1000; padding: 7px 14px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: .85em; font-weight: 600; pointer-events: none; white-space: nowrap; }
-.track-map .tm-map { height: min(68vh, 560px); border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
 .score-table td { font-weight: 700; }
 .score-table td.c-low { background: none; color: var(--text-2); font-weight: 500; box-shadow: inset 0 0 0 1px var(--border); }
 .score-table td.c-detname { color: #E8963A; }
@@ -4704,12 +4655,6 @@ kbd { background: var(--surface-3); border: 1px solid var(--border); border-bott
 .frag-state { padding: 18px 0; text-align: center; }
 .ibias-bias { font-size: .8em; }
 .gen-table td.c-low { color: var(--text-2); }
-.tm-time { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 10px; font-size: .86em; color: var(--text-2); }
-.tm-time .tm-hour { flex: 1 1 160px; min-width: 120px; accent-color: var(--accent); }
-.tm-time .tm-hour.idle { opacity: .55; }
-.tm-time .tm-play .ic-pause, .tm-time .tm-play.playing .ic-play { display: none; }
-.tm-time .tm-play.playing .ic-pause { display: inline; }
-.tm-time .tm-hour-val { min-width: 9em; }
 .mine-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; font-size: .88em; color: var(--text-2); }
 .mine-controls input[type=number] { width: 6.5em; padding: 6px 8px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
 .mine-controls select { padding: 7px 10px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
@@ -4915,48 +4860,6 @@ html[lang^="zh"] .i-en { display: none; }
 .storm-key { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; color: var(--text-2); font-size: .92rem; }
 .storm-key b { font-size: 1.9em; font-weight: 700; color: var(--text); margin-right: 4px; font-variant-numeric: tabular-nums; }
 .storm-key .sk-meta { flex-basis: 100%; font-variant-numeric: tabular-nums; font-size: .95em; }
-/* 颱風頁最上面：左邊颱風卡片、右邊互動地圖（窄螢幕直排，卡片在上） */
-.storm-top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 16px; align-items: stretch; }
-.storm-top.no-map { grid-template-columns: minmax(0, 1fr); }
-.storm-top > .storm-hero { display: flex; flex-direction: column; align-items: stretch; padding: var(--pad); }
-.storm-top .storm-hero-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.storm-top .storm-title { font-size: clamp(2.1rem, 3.6vw, 3.1rem); margin: 10px 0 10px; }
-.storm-top .storm-summary { max-width: none; display: flex; flex-direction: column; gap: 5px; flex: 1; margin-top: 14px; }
-.storm-top .storm-summary > p:not(.ss-extra) { font-size: clamp(.98rem, 1.25vw, 1.08rem); }
-.storm-top .storm-summary .ss-extras { margin-top: auto; padding-top: 14px; }
-.storm-map { padding: 14px 14px 10px; display: flex; flex-direction: column; min-width: 0; }
-.storm-map .track-map { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.tm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 2px 4px 10px; font-weight: 700; }
-.tm-head .tm-init { font-size: .8em; font-weight: 500; text-align: right; }
-.tm-stage { position: relative; flex: 1; min-height: 380px; }
-.track-map .tm-stage .tm-map { position: absolute; inset: 0; height: auto; }
-.track-map.tm-cmp .tm-stage .tm-chips { position: absolute; z-index: 500; right: 10px; top: 10px; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; padding: 6px; border-radius: var(--r-md); max-height: calc(100% - 20px); overflow: auto; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--border); }
-.track-map .tm-stage .tm-chip { padding: 4px 10px; font-size: .78em; border-color: transparent; justify-content: flex-start; }
-.track-map .tm-stage .tm-chip[aria-pressed="true"] { border-color: transparent; }
-.track-map.tm-cmp .tm-focus { display: none; }
-.storm-map .tm-time { margin: 12px 2px 0; align-items: flex-start; }
-.storm-map .tm-time .pc-btn { flex: none; }
-.tm-slider { flex: 1 1 160px; min-width: 120px; display: flex; flex-direction: column; gap: 3px; padding-top: 9px; }
-.tm-time .tm-slider .tm-hour { flex: none; min-width: 0; width: 100%; margin: 0; }
-.tm-ticks { position: relative; height: 15px; font-size: .72em; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.tm-ticks span { position: absolute; top: 0; }
-.storm-map .tm-time .tm-hour-val { min-width: 9.5em; text-align: right; padding-top: 7px; font-weight: 600; color: var(--text); }
-.tm-opts { margin-top: 6px; font-size: .9em; }
-.tm-opts > summary { cursor: pointer; color: var(--text-2); font-weight: 600; padding: 8px 4px; border-radius: var(--r-sm); }
-.tm-opts > summary:hover { color: var(--text); }
-.tm-opts .tm-controls { margin: 6px 4px 10px; }
-.tm-opts .map-note, .storm-map .dl-row { margin: 8px 4px 4px; }
-@media (max-width: 1000px) {
-    .storm-top { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 700px) {
-    .tm-stage { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-    .track-map.tm-cmp .tm-stage .tm-chips { position: static; order: -1; flex-direction: row; max-height: none; overflow-x: auto; padding: 4px; }
-    .track-map .tm-stage .tm-chip { flex: none; min-height: 36px; }
-    .track-map .tm-stage .tm-map { position: relative; inset: auto; height: 340px; }
-    .storm-map .tm-time { flex-wrap: wrap; }
-    .storm-map .tm-time .tm-hour-val { min-width: 0; flex-basis: 100%; text-align: left; padding-top: 0; }
-}
 .storm-badges { margin-bottom: 14px; }
 .storm-badges .badge-cat { font-family: inherit; text-transform: none; letter-spacing: .02em; }
 
@@ -5007,177 +4910,87 @@ details.sec-group > summary:focus-visible { outline: 2px solid var(--text); outl
 }
 
 /* ═════════════════════════════════════════════════════════════════
-   v7「毛玻璃」：參考 iOS 26 Liquid Glass —— 半透明玻璃面板浮在
-   柔和的海洋色背景上；面板用 backdrop-filter 模糊＋提高彩度，
-   上緣一道高光、大圓角、膠囊形按鈕，字體回到一般大小寫的無襯線字。
+   v8「黑底」：純黑、細線、不用卡片。選到的東西一律是實心方塊（黑底白塊、白底黑塊），
+   沒有圓角、陰影、漸層與模糊；颱風名字用很大的寬體字，顏色只留給資料（強度、模式）。
+   淺色主題是同一套的反白；首頁主視覺與大地圖在兩種主題裡都是黑的。
    ═════════════════════════════════════════════════════════════════ */
+@font-face { font-family: Archivo; src: url(map/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 :root, [data-theme="light"] {
-    --bg:          #e7eef6;
-    --solid:       #eef3f9;          /* 需要不透明底色的地方（表格固定欄） */
-    --surface:     rgba(255,255,255,.52);
-    --surface-2:   rgba(255,255,255,.42);
-    --surface-3:   rgba(110,130,155,.16);
-    --accent:      #0a6fdc;
-    --accent-2:    #0a6fdc;
-    --accent-lo:   rgba(10,111,220,.10);
-    --accent-rgb:  10,111,220;
-    --text:        #0c1c2d;
-    --text-2:      #3f5266;
-    --text-3:      #5c6e81;   /* 白底對比 4.7:1（WCAG AA） */
-    --border:      rgba(20,45,75,.10);
-    --btn-bg:      #0a6fdc;
-    --glass:       rgba(255,255,255,.50);
-    --glass-hi:    rgba(255,255,255,.72);    /* 較實的玻璃：選單、選取中的膠囊 */
-    --glass-line:  rgba(255,255,255,.75);    /* 玻璃外框 */
-    --glass-spec:  inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 1px rgba(255,255,255,.25);
-    --shadow:      0 1px 2px rgba(15,35,60,.05), 0 6px 18px rgba(15,35,60,.07);
-    --shadow-md:   0 1px 2px rgba(15,35,60,.05), 0 12px 32px rgba(15,35,60,.09);
-    --shadow-lg:   0 2px 6px rgba(15,35,60,.06), 0 24px 60px rgba(15,35,60,.14);
-    --blur:        blur(24px) saturate(180%);
-    --track:       rgba(118,118,128,.12);   /* iOS 分段控制的底槽 */
-    /* 圓角只用這五級；外框內縮 p 的那一層用「外圓角 − p」（例：大卡 28、內縮 8、圖 20） */
-    --r-xl: 28px; --r-lg: 20px; --r-md: 14px; --r-sm: 10px; --r-xs: 6px;
-    --radius: var(--r-xl);
-    /* 對齊線：--edge＝浮動卡片離螢幕邊緣的距離、--pad＝卡片內距。桌機的站名、封面文字、標題與卡片左緣
-       都落在 max(36px, (100% − 1332px) / 2)；900px 以下所有卡片外緣對齊 --edge、文字對齊 --edge + --pad */
-    --edge: 12px; --pad: 24px;
-    --dot: rgba(20,45,75,.20);
-    --ic-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6M12 7.6v.2'/%3E%3C/svg%3E");
-    --display:     'Inter', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, -apple-system, sans-serif;
-    --hero-1: #071528; --hero-2: #0b2440; --hero-3: #12365c;
+    --bg: #fff; --solid: #fff; --surface: #fff; --surface-2: #f2f2f2; --surface-3: #e2e2e2;
+    --text: #000; --text-2: #474747; --text-3: #6a6a6a; --border: #cfcfcf; --box: #8a8a8a;
+    --accent: #000; --accent-2: #000; --accent-lo: #ededed; --accent-rgb: 0,0,0;
+    --btn-bg: #000; --glass: #fff; --track: #e2e2e2; --dot: #d0d0d0; --warn: #ee7a22; --ok: #000;
+    --shadow: none; --shadow-md: none; --shadow-lg: none;
+    --r-xl: 0px; --r-lg: 0px; --r-md: 0px; --r-sm: 0px; --r-xs: 0px; --radius: 0px;
+    /* --gut＝頁面左右留白：頁首、內文、大地圖、頁尾的左緣都落在同一條線 */
+    --g0: 28px; --gut: var(--g0); --pad: 0px; --edge: 0px;
+    --ic-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E");
+    --display: Archivo, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, -apple-system, sans-serif;
 }
 [data-theme="dark"] {
-    --bg:          #050b15;
-    --solid:       #111b28;
-    --surface:     rgba(40,52,70,.40);
-    --surface-2:   rgba(255,255,255,.06);
-    --surface-3:   rgba(255,255,255,.10);
-    --accent:      #5ab4ff;
-    --accent-2:    #5ab4ff;
-    --accent-lo:   rgba(90,180,255,.14);
-    --accent-rgb:  90,180,255;
-    --text:        #f1f5fa;
-    --text-2:      rgba(232,240,248,.74);
-    --text-3:      rgba(232,240,248,.50);
-    --border:      rgba(255,255,255,.10);
-    --btn-bg:      #3a9bf0;
-    --glass:       rgba(30,42,60,.42);
-    --glass-hi:    rgba(70,86,110,.55);
-    --glass-line:  rgba(255,255,255,.14);
-    --glass-spec:  inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.04);
-    --shadow:      0 1px 2px rgba(0,0,0,.25), 0 8px 22px rgba(0,0,0,.25);
-    --shadow-md:   0 1px 2px rgba(0,0,0,.25), 0 14px 36px rgba(0,0,0,.32);
-    --shadow-lg:   0 2px 6px rgba(0,0,0,.3), 0 26px 64px rgba(0,0,0,.45);
-    --track:       rgba(118,118,128,.24);
-    --dot:         rgba(232,240,248,.24);
+    --bg: #000; --solid: #000; --surface: #000; --surface-2: #161616; --surface-3: #262626;
+    --text: #fff; --text-2: #b4b4b4; --text-3: #8c8c8c; --border: #333; --box: #6a6a6a;
+    --accent: #fff; --accent-2: #fff; --accent-lo: #262626; --accent-rgb: 255,255,255;
+    --btn-bg: #fff; --glass: #000; --track: #262626; --dot: #333; --warn: #f58a38; --ok: #fff;
+    --shadow: none; --shadow-md: none; --shadow-lg: none;
 }
-
-/* overflow-x: hidden 會讓 body 變成捲動容器，頁首與段落導覽的 sticky 因此失效；
-   支援 clip 的瀏覽器改用 clip（只裁切、不建立捲動容器），頁首才會浮在內容上 */
+/* overflow-x: hidden 會讓 body 變成捲動容器，頁首與分頁列的 sticky 因此失效；支援 clip 的瀏覽器改用 clip */
 @supports (overflow: clip) { html, body { overflow-x: clip; } }
+body { font-family: var(--display); font-weight: 400; background: var(--bg); transition: none; }
+::selection { background: var(--text); color: var(--bg); }
+/* 捲動進場、逐字浮現都拿掉：內容一到就看得到 */
+.js .reveal, .split .ch { opacity: 1; transform: none; filter: none; transition: none; animation: none; }
+.hero-title, .storm-title, .page-title, .section-head h3, .sec-group-title, .panel-header, .brand-text h1, .footer-brand h3, .model-name, .empty-title { font-family: var(--display); text-transform: none; }
+.storm-name, .nav-link .storm-name, .switch-chip .storm-name { letter-spacing: 0 !important; }
+.badge-cat, .cat-pill, .nm-cat { border-radius: 0; font-family: var(--display); font-weight: 700; letter-spacing: 0; }
 
-/* ── 背景：固定的海洋色漸層，讓玻璃有東西可以「透」 ── */
-body { font-family: var(--display); font-weight: 400; background: var(--bg); }
-body::before {
-    content: ""; position: fixed; inset: -12vmax; z-index: -2; pointer-events: none;
-    background:
-        radial-gradient(42vmax 34vmax at 12% 8%,  rgba(96,176,255,.55), transparent 70%),
-        radial-gradient(38vmax 32vmax at 88% 14%, rgba(170,150,255,.42), transparent 70%),
-        radial-gradient(44vmax 36vmax at 78% 88%, rgba(80,214,196,.40), transparent 70%),
-        radial-gradient(40vmax 32vmax at 8% 92%,  rgba(255,196,160,.38), transparent 70%),
-        var(--bg);
-    transition: opacity .35s;
-}
-[data-theme="dark"] body::before {
-    background:
-        radial-gradient(42vmax 34vmax at 12% 6%,  rgba(28,96,190,.55), transparent 70%),
-        radial-gradient(38vmax 30vmax at 90% 22%, rgba(96,64,190,.34), transparent 70%),
-        radial-gradient(44vmax 36vmax at 74% 92%, rgba(0,138,140,.30), transparent 70%),
-        radial-gradient(40vmax 32vmax at 4% 82%,  rgba(22,62,128,.42), transparent 70%),
-        var(--bg);
-}
-::selection { background: rgba(var(--accent-rgb),.28); }
-:focus-visible { outline-color: var(--accent); }
-
-/* 共同的玻璃材質 */
-header, .bottom-nav, .subnav, .panel, .stat, .storm-hero, .genesis-teaser, .model-card, .switch-chip,
-.update-badge, .theme-btn, .nav-menu, .hero-storms, .hero-chip, .footer-inner, .arch-card,
-.empty-card, .player-controls, .lb-close {
-    background: var(--glass);
-    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
-    border: 1px solid var(--glass-line);
-    box-shadow: var(--glass-spec), var(--shadow);
-}
-
-/* 大標題：一般大小寫、粗體、字距略收（像 SF Pro Display） */
-.hero-title, .storm-title, .page-title, .section-head h3, .sec-group-title, .panel-header, .brand-text h1,
-.footer-brand h3, .model-name, .empty-title, .tile-name {
-    font-family: var(--display); text-transform: none;
-}
-.hero-title, .storm-title, .page-title { font-weight: 700; letter-spacing: -.025em; }
-html[lang^="zh"] .hero-title, html[lang^="zh"] .storm-title, html[lang^="zh"] .page-title { letter-spacing: .02em; }
-.storm-name { letter-spacing: .02em !important; }
-
-/* ── Header：浮在頁面上方的玻璃條 ── */
+/* ── 頁首：一條黑，左邊站名、中間文字連結、右邊工具 ── */
 header {
-    top: 10px; margin: 10px var(--edge) 0; padding: 0 clamp(var(--pad), calc((100% - 1332px) / 2 - var(--edge)), 100px);
-    min-height: 60px; border-radius: var(--r-xl); flex-wrap: nowrap;   /* 不折行，NavDrop 才量得到放不下、改用精簡版 */
-    box-shadow: var(--glass-spec), var(--shadow-md);
+    top: 0; min-height: 56px; margin: 0; padding: 0 max(var(--gut), calc((100% - 1720px) / 2)); gap: 0 20px;
+    background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none;
+    border: 0; border-bottom: 1px solid var(--border); flex-wrap: nowrap; animation: none;   /* 不折行，NavDrop 才量得到放不下、改用精簡版 */
 }
-.scroll-progress { left: 24px; right: 24px; bottom: 0; height: 2px; border-radius: 999px; background: var(--accent); }
-.brand-icon {
-    position: relative; overflow: hidden; width: 38px; height: 38px; border-radius: var(--r-md); color: #fff;
-    background: linear-gradient(145deg, #3aa0ff, #0a5fc4);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.12), 0 4px 12px rgba(10,111,220,.32);
-}
-/* 上半部一層亮面，像 iOS 圖示的玻璃反光 */
-.brand-icon::after { content: ""; position: absolute; inset: 0 0 50% 0; background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0)); pointer-events: none; }
+.scroll-progress { left: 0; right: 0; bottom: -1px; height: 1px; background: var(--text); }
+.header-brand { gap: 8px; }
+.brand-icon { width: 26px; height: 26px; background: none; box-shadow: none; color: inherit; }
 .brand-icon span { display: flex; animation: none; }
-/* logo 平常不轉；滑鼠移上去時旋臂逆時針轉一圈（北半球颱風的旋轉方向） */
-.header-brand:hover .brand-icon { transform: scale(1.05); }
-.brand-mark { transition: transform .9s var(--ease-out); }
-.header-brand:hover .brand-mark { transform: rotate(-360deg); }
-.brand-mark { width: 24px; height: 24px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.18)); }
-.brand-text h1 { font-weight: 700; font-size: 1.02em; letter-spacing: -.01em; }
-.brand-text small { display: none; }   /* 模式清單副標在寬螢幕會折成三行，玻璃頁首只留站名 */
-html[lang^="zh"] .brand-text h1 { letter-spacing: .04em; }
-.nav-link { border-radius: 999px; font-weight: 600; font-size: .86em; color: var(--text-2); padding: 8px 12px; }
+.header-brand:hover .brand-icon { transform: none; }
+.brand-mark { width: 26px; height: 26px; transition: transform .9s var(--ease-out); }
+.header-brand:hover .brand-mark { transform: rotate(-360deg); }        /* 逆時針：北半球颱風的旋轉方向 */
+.brand-text h1, html[lang^="zh"] .brand-text h1 { font-weight: 700; font-size: 15px; letter-spacing: 0; white-space: nowrap; }
+.brand-text small { display: none; }
+.top-nav { gap: 0; }
+.nav-link { border-radius: 0; font-weight: 500; font-size: 15px; color: var(--text-2); padding: 7px 12px; transition: none; }
+.nav-link > svg:not(.nd-caret) { display: none; }
 .nav-link:hover { color: var(--text); }
-.nav-link.active { color: var(--text); }
-.nav-indicator {
-    border-radius: 999px; border: 1px solid var(--glass-line);
-    background: var(--glass-hi); box-shadow: var(--glass-spec), 0 2px 10px rgba(15,35,60,.10);
-}
-.nav-dot { box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
-.update-badge, .theme-btn { border-radius: 999px; color: var(--text-2); box-shadow: var(--glass-spec); }
-.update-badge { padding: 7px 13px 7px 10px; }
-.theme-btn { padding: 7px 14px 7px 11px; gap: 6px; }
-.bi { display: flex; }
-.bi svg { width: 16px; height: 16px; }
-.theme-btn:hover { background: var(--glass-hi); color: var(--text); border-color: var(--glass-line); }
-.ring-fg { stroke: var(--ok); }
-.version-badge, [data-theme="dark"] .version-badge {
-    background: transparent; color: var(--text-3); border-color: transparent; font-size: .76em; font-weight: 600; padding: 7px 6px;
-}
+.nav-link.active { color: var(--bg); font-weight: 600; }
+.nav-indicator { border: 0; border-radius: 0; background: var(--text); box-shadow: none; }
+.nav-dot { width: 9px; height: 9px; border-radius: 0; box-shadow: none; }
+.header-actions { gap: 4px; }
+.update-badge, .theme-btn { background: none; border: 0; border-radius: 0; color: var(--text-2); font-size: 13px; font-weight: 500; }
+.update-badge { padding: 7px 8px 7px 0; }
+.theme-btn { padding: 7px 9px; gap: 6px; }
+.theme-btn:hover { background: var(--text); color: var(--bg); }
+.theme-btn:active { transform: none; }
+.bi { display: flex; } .bi svg { width: 16px; height: 16px; }
+.ring { width: 15px; height: 15px; } .ring-fg { stroke: var(--text); stroke-linecap: butt; }
+.version-badge, [data-theme="dark"] .version-badge { background: none; color: var(--text-3); border: 0; font-size: 12px; font-weight: 500; padding: 7px 0 7px 6px; }
+a.version-badge:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
-/* 颱風下拉選單（功能規則） */
 /* 颱風下拉選單：.collapsed 時隱藏各颱風連結、改顯示「颱風 ▾」。
    .nav-drop 刻意不設定位，讓按鈕的 offsetParent 仍是 .top-nav，滑動指示塊才對得準；
    選單改以 .top-nav 為定位基準，左緣由 JS 對齊按鈕。 */
 .top-nav.measuring .nav-link { flex-shrink: 0; }
-header.compact .header-actions { gap: 6px; }
+header.compact .header-actions { gap: 2px; }
 header.compact .ub-long { display: none; }
-header.compact .theme-btn { padding-left: 11px; padding-right: 11px; min-width: 38px; justify-content: center; }
-header.compact .theme-btn .bi + .bt { display: none; }
-header.compact #lang-btn .bt { display: none; }
-header.compact #lang-btn .bt-short { display: inline; font-weight: 700; }
-header.compact #tz-btn .bi, header.compact #tz-btn .bt { display: none; }
-header.compact #tz-btn .bt-short { display: inline; font-weight: 700; }
+header.compact .theme-btn { min-width: 38px; justify-content: center; }
+header.compact .theme-btn .bi + .bt, header.compact #lang-btn .bt, header.compact #tz-btn .bi, header.compact #tz-btn .bt { display: none; }
+header.compact #lang-btn .bt-short, header.compact #tz-btn .bt-short { display: inline; }
 time.tz { font-variant-numeric: tabular-nums; }
-#tz-btn { min-width: 8em; justify-content: center; }
-html[lang="en"] #tz-btn { min-width: 9em; }
-header.compact #tz-btn, html[lang="en"] header.compact #tz-btn { min-width: 5.6em; }
-@media (max-width: 720px) { #tz-btn, html[lang="en"] #tz-btn { min-width: 6em; } }
+#tz-btn { min-width: 7.4em; justify-content: center; }
+html[lang="en"] #tz-btn { min-width: 8.4em; }
+header.compact #tz-btn, html[lang="en"] header.compact #tz-btn { min-width: 5em; }
+@media (max-width: 720px) { #tz-btn, html[lang="en"] #tz-btn { min-width: 5em; } }
 /* 最窄的手機（≤360px）：「更新於」字樣省掉只留時間，時區鈕不再撐寬，四個東西才排得下 */
 @media (max-width: 360px) {
     #update-badge .ub-text > span:first-child { display: none; }
@@ -5185,364 +4998,396 @@ header.compact #tz-btn, html[lang="en"] header.compact #tz-btn { min-width: 5.6e
 }
 header.mini .brand-text { display: none; }
 .top-nav.tight .nav-link { padding-left: 9px; padding-right: 9px; }
-.top-nav.tight .nav-link > svg:not(.nd-caret) { display: none; }
 .nav-drop { display: none; }
 .nav-drop-btn { appearance: none; -webkit-appearance: none; background: none; border: 0; margin: 0; font-family: inherit; line-height: inherit; cursor: pointer; }
 .top-nav.collapsed .nav-storm { display: none; }
 .top-nav.collapsed .nav-drop { display: flex; }
-.nd-count { font-style: normal; font-size: .82em; line-height: 1; padding: 3px 6px; border: 1px solid currentColor; opacity: .8; }
-.nd-caret { width: 13px !important; height: 13px !important; transition: transform .3s var(--ease-out); }
+.nd-count { font-style: normal; font-variant-numeric: tabular-nums; }
+.nd-caret { width: 13px !important; height: 13px !important; }
 .nav-drop.open .nd-caret { transform: rotate(180deg); }
 .nav-menu {
-    position: absolute; top: calc(100% + 12px); left: 0; z-index: 300; min-width: 300px;
-    display: flex; flex-direction: column; padding: 6px;
-    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
-    border: 1px solid var(--glass-line);
-    opacity: 0; visibility: hidden; transform: translateY(-6px);
-    transition: opacity .25s, transform .3s var(--ease-out), visibility 0s .3s;
+    position: absolute; top: calc(100% + 11px); left: 0; z-index: 300; min-width: 300px; display: flex; flex-direction: column;
+    background: var(--bg); border: 1px solid var(--box); opacity: 0; visibility: hidden;
 }
-.nav-drop.open .nav-menu { opacity: 1; visibility: visible; transform: none; transition: opacity .25s, transform .3s var(--ease-out); }
-.nav-menu-item {
-    display: grid; grid-template-columns: 9px 1fr auto 56px; align-items: center; gap: 12px;
-    padding: 11px 14px; color: var(--text-2); text-decoration: none; white-space: nowrap;
-    font-size: .8em; font-weight: 500; letter-spacing: .08em;
-    transition: background .2s, color .2s;
-}
-.nav-menu-item:hover, .nav-menu-item:focus-visible { background: var(--text); color: var(--bg); outline: none; }
-.nav-menu-item.active { color: var(--text); box-shadow: inset 2px 0 0 var(--text); }
-.nav-menu-item.active:hover { color: var(--bg); }
-.nm-cat { font-size: .82em; font-weight: 700; padding: 3px 7px; letter-spacing: .06em; }
-.nm-kt { text-align: right; opacity: .75; }
-.nav-menu { border-radius: var(--r-lg); background: var(--glass-hi); box-shadow: var(--glass-spec), var(--shadow-lg); }
-.nav-menu-item { border-radius: var(--r-md); font-weight: 600; letter-spacing: .02em; text-transform: none; }
-.nav-menu-item:hover, .nav-menu-item:focus-visible { background: var(--accent-lo); color: var(--text); }
-.nav-menu-item.active { color: var(--accent); box-shadow: none; background: var(--accent-lo); }
-.nav-menu-item.active:hover { color: var(--accent); }
-.nm-cat { border-radius: 999px; }
-.nd-count { border-radius: 999px; }
+.nav-drop.open .nav-menu { opacity: 1; visibility: visible; }
+.nav-menu-item { display: grid; grid-template-columns: 9px 1fr auto 56px; align-items: center; gap: 12px; padding: 11px 14px; color: var(--text-2); text-decoration: none; white-space: nowrap; font-size: 15px; font-weight: 500; }
+.nav-menu-item:hover, .nav-menu-item:focus-visible, .nav-menu-item.active { background: var(--text); color: var(--bg); outline: none; }
+.nm-cat { font-size: 12px; padding: 2px 7px; }
+.nm-kt { text-align: right; }
 
-/* ── 總覽 Hero ── */
-.hero { min-height: calc(100svh - var(--header-h) - 20px); background: transparent; }
+/* ── 首頁主視覺：左邊颱風名字、右邊地球，兩種主題都是黑底 ── */
+.hero { min-height: calc(100svh - var(--header-h)); background: #000; color: #fff; }
 .hero::after { display: none; }
-.hero-inner { max-width: none; padding: 64px clamp(36px, calc((100% - 1332px) / 2), 112px) 72px; }
-.eyebrow {
-    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
-    -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
-    font-weight: 600; letter-spacing: .04em; text-transform: none; color: rgba(255,255,255,.88);
-}
-.hero-title { font-size: clamp(2.6rem, 6.5vw, 5rem); line-height: 1.02; margin: 22px 0 26px; text-shadow: 0 2px 30px rgba(0,0,0,.25); max-width: none; }
-html[lang^="zh"] .hero-title { line-height: 1.15; }
-/* 颱風清單：一張玻璃卡片，每列一顆 */
-.hero-storms {
-    background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.22);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 18px 50px rgba(0,0,0,.22);
-    border-radius: var(--r-xl); padding: 4px 22px;
-}
-.hero-storms a { border-bottom: 1px solid rgba(255,255,255,.14); padding: 14px 0; font-weight: 500; color: rgba(255,255,255,.9); }
-.hero-storms li:first-child a { border-top: 0; }
-.hero-storms li:last-child a { border-bottom: 0; }
-.hero-storms .hs-name { font-weight: 700; color: #fff; }
-.cat-pill { border-radius: 999px; font-weight: 700; padding: 4px 12px; text-align: center; }   /* 首頁颱風列對齊成欄時，膠囊會被撐成同寬，字要置中 */
-.hero-sub { color: rgba(255,255,255,.72); }
-.btn-primary, .btn-ghost { border-radius: 999px; padding: 13px 24px; font-weight: 600; }
-.btn-primary { background: rgba(255,255,255,.92); color: #0b2440; box-shadow: inset 0 1px 0 #fff, 0 10px 30px rgba(0,0,0,.25); }
-.btn-ghost {
-    color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.26);
-    -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
-}
-.btn-ghost:hover { background: rgba(255,255,255,.2); }
-.hero-meta { margin-top: 32px; }
-.hero-chip {
-    background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.22);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.28); border-radius: var(--r-lg); padding: 12px 18px;
-}
-.chip-k { font-weight: 600; letter-spacing: .04em; text-transform: none; opacity: .7; }
-.chip-v, html[lang^="zh"] .chip-v { font-weight: 600; letter-spacing: .01em; }
-.scroll-cue { display: none; }
-/* 淺色主題：Hero 是一張深色圓角卡片（地球只畫在卡片裡） */
-[data-theme="light"] .hero-inner { padding-inline: clamp(var(--pad), calc((100% - 1332px) / 2), 100px); }
-[data-theme="light"] .hero { margin: 12px var(--edge) 0; border-radius: var(--r-xl); box-shadow: var(--shadow-lg); }
-[data-theme="light"] #globe { background: linear-gradient(160deg, #071528, #0b2440 55%, #12365c); }
+html.has-globe:has(.view.active[data-view="overview"]) body { background: #000; }        /* 地球是半透明的，淺色主題後面也要是黑的 */
+html.has-globe footer { background: var(--bg); }
+.hero-inner { max-width: none; padding: 48px max(var(--gut), calc((100% - 1720px) / 2)) 56px; }
+.hero-title, html[lang^="zh"] .hero-title { margin: 0; max-width: none; text-shadow: none; }
+.hero-title { font-size: clamp(2.5rem, 5.6vw, 5.4rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+html[lang^="zh"] .hero-title { font-weight: 700; font-size: clamp(2.2rem, 4.9vw, 4.6rem); letter-spacing: .01em; line-height: 1.2; }
+.hero-title.storm-name, html[lang^="zh"] .hero-title.storm-name, .hero-names li:first-child .hn { font-size: clamp(4rem, 10.4vw, 10rem); font-weight: 800; font-stretch: 112%; letter-spacing: -.045em !important; line-height: .92; margin-left: -.045em; }
+.hero-lead, .hn-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: clamp(1rem, 1.35vw, 1.25rem); font-weight: 500; color: #b4b4b4; animation: none; font-variant-numeric: tabular-nums; }
+.hero-lead { margin-top: 18px; }
+.hero-lead b, .hn-meta b { font-size: 1.7em; font-weight: 700; color: #fff; }
+.hero-lead .cat-i, .hn-meta .cat-i, .bm-now .cat-i { color: #fff; }
+.cat-i::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .5em; background: var(--c); }
+/* 同時追蹤好幾個：最強的最大，其他的排在下面，整列連到該颱風頁 */
+.hero-names { list-style: none; display: grid; gap: 30px; justify-items: start; }
+.hero-names a { display: inline-block; color: #fff; text-decoration: none; }
+.hero-names .hn { display: block; font-size: clamp(2.2rem, 4.2vw, 4rem); font-weight: 600; font-stretch: 78%; line-height: 1; }
+.hero-names .hn-meta { margin-top: 10px; }
+.hero-names li:not(:first-child) .hn-meta { margin-top: 4px; font-size: 1rem; }
+.hero-names a:hover .hn { text-decoration: underline; text-decoration-thickness: .05em; text-underline-offset: .12em; }
+.hero-glance { display: block; margin-top: 26px; max-width: 34rem; animation: none; }
+.hero-glance li, .hero-glance li:last-child:not(:first-child) { padding: 9px 0; background: none; border: 0; border-top: 1px solid #333; border-radius: 0; color: #b4b4b4; font-size: 15px; line-height: 1.5; }
+.hero-glance li:last-child { border-bottom: 1px solid #333; }
+.hero-glance li b { font-weight: 600; }
+.hero-sub { margin-top: 18px; max-width: 34rem; font-size: 15px; line-height: 1.65; color: #b4b4b4; animation: none; }
+.hero-cta { margin-top: 28px; gap: 10px 22px; align-items: center; animation: none; }
+.btn-primary, .btn-ghost { border-radius: 0; font-size: 16px; font-weight: 600; transition: none; box-shadow: none; }
+.btn-primary { padding: 13px 22px; background: #fff; color: #000; }
+.btn-primary:hover, .btn-ghost:hover { transform: none; box-shadow: none; }
+.btn-primary:hover { background: #000; color: #fff; box-shadow: inset 0 0 0 1px #fff; }
+.btn-ghost { padding: 13px 0; background: none; border: 0; color: #fff; text-decoration: underline; text-underline-offset: 5px; }
+.btn-ghost:hover { background: none; text-decoration-thickness: 2px; }
+.hero :focus-visible, .bigmap :focus-visible { outline-color: #fff; }
 
-/* ── 版面、區塊標題 ── */
-.page { max-width: 1404px; padding: 32px 36px 64px; gap: 24px; }
-.section-head h3 { font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 700; letter-spacing: -.015em; }
-.page-title { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
-.page-lead { color: var(--text-2); }
+/* ── 版面、標題 ── */
+.page { max-width: calc(1720px + 2 * var(--gut)); padding: 36px var(--gut) 72px; gap: 44px; }
+.view[data-view="overview"] .page { background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax); }   /* 地球在後面，內文底下要是實心的 */
+.section-head { margin-top: 0; }
+.section-head h3 { font-size: clamp(1.7rem, 2.6vw, 2.3rem); font-weight: 700; letter-spacing: -.02em; }
+html[lang^="zh"] .section-head h3 { letter-spacing: 0; }
+.page > .section-head { margin-bottom: -22px; }
+.page-head { padding-top: 0; }
+.page-title, html[lang^="zh"] .page-title { font-size: clamp(2.4rem, 5.2vw, 4.6rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.04; max-width: none; }
+html[lang^="zh"] .page-title { font-weight: 700; letter-spacing: 0; line-height: 1.2; }
+.page-sub, .page-lead { margin-top: 12px; max-width: 42rem; font-size: 16px; line-height: 1.65; color: var(--text-2); }
 .kicker { display: none; }
 
-/* ── 卡片 ── */
-.panel { border-radius: var(--radius); padding: var(--pad); }
-.panel-header { font-weight: 700; font-size: 1.12em; letter-spacing: -.01em; border-bottom-color: var(--border); }
-html[lang^="zh"] .panel-header { letter-spacing: .03em; }
+/* ── 區塊：上緣一條線，沒有框 ── */
+.panel { padding: 20px 0 0; background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; }
+.genesis-panel { border-top: 1px solid var(--border); }
+.panel-header { margin-bottom: 16px; padding: 0; border: 0; font-size: 1.3rem; font-weight: 700; letter-spacing: -.01em; }
+html[lang^="zh"] .panel-header { letter-spacing: 0; }
 .panel-icon { display: none; }
-.stat { border-radius: var(--r-lg); padding: 16px 20px; }
-.stat:hover, .model-card:hover { transform: translateY(-2px); box-shadow: var(--glass-spec), var(--shadow-md); }
-.stat-label { font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--text-3); }
-.stat-label span[aria-hidden] { display: none; }
-.stat-value { font-weight: 600; font-size: 1.6em; letter-spacing: -.01em; }
-.genesis-teaser { border-radius: var(--r-xl); }
-.genesis-teaser:hover { border-color: var(--glass-line); box-shadow: var(--glass-spec), var(--shadow-lg); }
-.teaser-img { border-radius: var(--r-lg); margin: 8px; min-height: 240px; }
-.teaser-body { padding: var(--pad); gap: 16px; }
-.model-grid { gap: 12px; }
+.genesis-teaser { background: none; border: 0; border-top: 1px solid var(--border); box-shadow: none; gap: 0 36px; padding-top: 20px; transition: none; }
+.genesis-teaser:hover { border-color: var(--border); box-shadow: none; transform: none; }
+.teaser-img { min-height: 300px; }
+.teaser-body { padding: 0; gap: 18px; justify-content: flex-start; }
+.teaser-body p { font-size: 17px; line-height: 1.6; color: var(--text); }
+.teaser-tag { left: 0; bottom: 0; border-radius: 0; background: #fff; color: #000; padding: 4px 9px; font-size: 13px; font-weight: 600; }
+.tile-cta { color: var(--text); font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; transition: none; }
+.genesis-teaser:hover .tile-cta { transform: none; text-decoration-thickness: 2px; }
+.g-meters { gap: 9px 40px; } .g-meter { font-size: 14px; }
+.g-meter i { background: linear-gradient(to right, var(--text) var(--p), var(--dot) var(--p)); -webkit-mask: linear-gradient(90deg, #000 84%, transparent 0) 0 0 / 10% 100%; mask: linear-gradient(90deg, #000 84%, transparent 0) 0 0 / 10% 100%; }
+.g-meter.strong i { background: linear-gradient(to right, var(--warn) var(--p), var(--dot) var(--p)); }
+.g-share.strong { border-radius: 0; color: #000; }
+.model-tab-btn.active .g-share:not(.strong) { color: inherit; }
+.gen-summary, .gen-summary.has-signal { padding: 0; background: none; border: 0; }
+.gen-sum-main { font-size: clamp(1.1rem, 1.7vw, 1.4rem); font-weight: 500; max-width: 46rem; }
+.genesis-legend, .callout { background: none; border: 0; padding: 0; }
+.callout { border-left: 3px solid var(--warn); padding: 2px 0 2px 14px; }
+.model-grid { gap: 0 28px; }
 @media (min-width: 900px) { .model-grid { grid-template-columns: repeat(3, 1fr); } }
-.model-card { border-radius: var(--r-lg); }
-.model-name { font-weight: 700; letter-spacing: -.01em; }
+.model-card { background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 14px 0 20px; box-shadow: none; }
+.model-card:hover { transform: none; box-shadow: none; }
+.model-org { color: var(--text-2); font-weight: 500; }
+.model-card.on .model-state, .model-state.on { background: var(--text); box-shadow: none; animation: none; }
+.model-state { border-radius: 0; }
 
-/* ── 颱風頁 ── */
-.switch-chip { border-radius: 999px; color: var(--text-2); font-weight: 600; }
-.switch-chip:hover { color: var(--text); border-color: var(--glass-line); }
-.switch-chip.active { color: var(--text); background: var(--glass-hi); border-color: var(--glass-line); box-shadow: var(--glass-spec), 0 4px 14px rgba(15,35,60,.12); }
-/* 颱風主卡：玻璃＋颱風強度色的光暈 */
-.storm-hero {
-    color: var(--text); border-radius: var(--r-xl); padding: 36px 40px;
-    background:
-        radial-gradient(640px 360px at 86% 50%, color-mix(in srgb, var(--cat) 26%, transparent), transparent 70%),
-        var(--glass);
-    box-shadow: var(--glass-spec), var(--shadow-lg);
-}
-.storm-hero .swirl { opacity: .16; }
-.storm-title { font-size: clamp(2.6rem, 6vw, 4.4rem); text-shadow: none; margin: 12px 0 14px; }
-.storm-subtitle { color: var(--text-3); }
-.storm-summary p { color: var(--text); font-weight: 400; }
-.badge-cat, .badge-id, .badge-name, .badge-live { border-radius: 999px; }
-.storm-badges .badge-cat { font-weight: 700; }
-.storm-hero .badge-id, .storm-hero .badge-name { background: var(--surface-2); border-color: var(--border); color: var(--text-2); }
-.storm-hero .badge-live { color: var(--danger); }
-.storm-hero .g-track { stroke: var(--surface-3); }
-.storm-hero .g-needle line { stroke: var(--text); }
-.storm-hero .g-tick { fill: var(--text-3); }
-.gauge-val b { font-weight: 700; }
-/* 段落導覽：玻璃膠囊，選中的那格是較亮的玻璃 */
-.subnav { top: calc(var(--header-h) + 22px); border-radius: 999px; padding: 5px; gap: 2px; box-shadow: var(--glass-spec), var(--shadow-md); }
-.subnav button { border-radius: 999px; font-weight: 600; color: var(--text-2); }
-.subnav button.active { background: var(--glass-hi); color: var(--accent); box-shadow: var(--glass-spec), 0 2px 10px rgba(15,35,60,.12); }
-[data-theme="dark"] .subnav button.active { color: #fff; background: rgba(255,255,255,.16); }
-.sec-group-title { font-weight: 700; font-size: clamp(1.4rem, 2.6vw, 1.9rem); letter-spacing: -.015em; border-bottom: 0; padding-bottom: 6px; margin-bottom: 14px; }
-html[lang^="zh"] .sec-group-title { letter-spacing: .04em; }
-details.sec-group > summary { border-bottom: 0; margin-bottom: 14px; }
-details.sec-group > summary .fold-hint {
-    padding: 6px 14px; margin-bottom: 6px; border-radius: 999px; font-size: .84em; font-weight: 600;
-    background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--glass-spec);
-    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
-}
-/* iOS 分段控制：灰色底槽＋白色滑塊 */
-.seg { background: var(--track); border: 0; border-radius: 999px; padding: 3px; gap: 2px; }
-.seg-ind { border-radius: 999px; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 1px 1px rgba(0,0,0,.04); }
-[data-theme="dark"] .seg-ind { background: rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 3px 8px rgba(0,0,0,.3); }
-.model-tab-btn { border-radius: 999px; font-weight: 600; padding: 7px 16px; }
-/* 分頁鈕太多時不換行（換行會把膠囊撐成一大塊），改成單列左右滑，邊緣淡出提示還有 */
-.seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+/* ── 分頁、按鈕、選單：選到的是實心方塊 ── */
+.seg { background: none; border: 0; border-radius: 0; padding: 0; gap: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .seg::-webkit-scrollbar { display: none; }
-.seg .model-tab-btn { flex-shrink: 0; white-space: nowrap; }
-.seg.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-                      mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
-.seg.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
-                      mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
-.seg.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
-                             mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
-.model-tab-btn.active { color: var(--text); }
-.seg:not(.ready) .model-tab-btn.active { background: #fff; }
-[data-theme="dark"] .seg:not(.ready) .model-tab-btn.active { background: rgba(255,255,255,.2); }
-.run-btn { border-radius: 999px; background: var(--surface-2); border-color: var(--glass-line); }
-.run-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-.ghost-btn { border-radius: 999px; }
-.scale-row { border-radius: var(--r-lg); background: var(--surface-2); }
-.ss-seg { border-radius: var(--r-sm); }
-.model-label { border-radius: 999px; }
-
-/* 圖：白色圖紙配大圓角（圖本身是白底），深色主題稍微調暗 */
-.zoomable { background: #fff; border: 1px solid var(--glass-line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
-.zoom-hint { border-radius: 999px; background: rgba(20,28,40,.6); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.player { background: transparent; border: 0; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow); }
-.frame-stage { border-radius: var(--r-lg) var(--r-lg) 0 0; }
-/* 圖紙貼齊圖片：圖被限高時，白底不再撐滿整個面板寬度、兩旁留白；播放器寬度也依圖的長寬比收窄 */
-.player { width: min(100%, calc((100vh - var(--header-h) - 190px) * var(--arv, 1.6))); margin-inline: auto; }
-.player-controls { border-radius: 0 0 var(--r-lg) var(--r-lg); border-top: 0; box-shadow: var(--glass-spec); }
-.pc-btn { border-radius: 999px; background: var(--surface-2); border-color: var(--glass-line); }
-.pc-main { background: var(--accent); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 16px rgba(var(--accent-rgb),.35); }
-.speed-seg { border-radius: 999px; background: var(--track); border: 0; }
-.speed-btn { border-radius: 999px; }
-.speed-btn.active { background: #fff; color: var(--text); }
-[data-theme="dark"] .speed-btn.active { background: rgba(255,255,255,.2); }
-.timeline { accent-color: var(--accent); }
-.cmp-stage { border-radius: var(--r-lg); }
-
-/* 城市表：固定欄用不透明底色，陰影提示可左右捲動 */
-.city-table-wrap {
-    background:
-        linear-gradient(to right, var(--solid) 30%, transparent) left / 40px 100% no-repeat local,
-        linear-gradient(to left, var(--solid) 30%, transparent) right / 40px 100% no-repeat local,
-        radial-gradient(farthest-side at 0 50%, rgba(15,35,60,.18), transparent) left / 14px 100% no-repeat scroll,
-        radial-gradient(farthest-side at 100% 50%, rgba(15,35,60,.18), transparent) right / 14px 100% no-repeat scroll;
-    border-radius: var(--r-lg);
+.seg-ind { border-radius: 0; background: var(--text); box-shadow: none; }
+.model-tab-btn { flex-shrink: 0; white-space: nowrap; border-radius: 0; padding: 7px 12px; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--text-2); }
+.model-tab-btn.active { color: var(--bg); font-weight: 600; }
+.seg:not(.ready) .model-tab-btn.active { background: var(--text); }
+.seg.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.seg.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.seg.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+.run-btn, .ghost-btn, .pc-btn, .switch-chip { border-radius: 0; background: none; border: 1px solid var(--box); color: var(--text); box-shadow: none; }
+.run-btn.active, .ghost-btn[aria-pressed="true"], .run-btn:hover, .ghost-btn:hover, .pc-btn:hover { background: var(--text); color: var(--bg); border-color: var(--text); }
+.ghost-btn { font-weight: 600; font-size: 14px; }
+.model-select, .sec-select, .arch-model, .compare-pickers select, .mine-controls select, .mine-controls input[type=number] {
+    font: inherit; font-size: 15px; font-weight: 600; color: var(--text); background-color: var(--bg); border: 1px solid var(--box); border-radius: 0; padding: 6px 10px;
 }
-.city-table th:first-child, .city-table td.c-name { background: var(--solid); }
-.city-table td { border-radius: var(--r-sm); }
-
-/* ── Footer：底部一張玻璃卡 ── */
-footer { border-top: 0; padding: 0 36px 16px; margin-top: 24px; }
-.footer-inner { max-width: 1332px; padding: var(--pad); border-radius: var(--r-xl); }
-.footer-brand h3 { font-weight: 700; }
-.footer-link { border-radius: 999px; }
-.footer-copy { border-top-color: var(--border); }
-
-/* ── Lightbox：整頁霧面 ── */
-.lightbox { background: rgba(8,14,24,.55); -webkit-backdrop-filter: blur(30px) saturate(140%); backdrop-filter: blur(30px) saturate(140%); }
-.lightbox img { border-radius: var(--r-lg); }
-.lb-close { color: #fff; background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.3); }
-
-@media (max-width: 900px) {
-    /* 手機頁首有兩列，黏在上面太佔畫面：讓它跟著捲走，只留段落導覽浮在上方 */
-    :root, [data-theme="light"] { --edge: 8px; }
-    header { position: relative; top: 0; margin: 8px var(--edge) 0; padding: 12px var(--pad); border-radius: var(--r-xl); }
-    .page { padding: 24px var(--edge) 48px; }
-    /* 標題與說明文字不在卡片裡：往內縮一個 --pad，和卡片裡的字排在同一條線上 */
-    .page-head, .page > .section-head, .fold-sec > .section-head, .arch-year, .sec-group-title { padding-inline: calc(var(--pad) + 1px); }
-    footer { padding: 0 var(--edge) 12px; }
-    .subnav { top: 8px; }
-    .panel, .maps-grid { scroll-margin-top: 76px; }
-    /* 底部分頁列：iOS 26 那種浮動的玻璃膠囊 */
-    .bottom-nav {
-        left: var(--edge); right: var(--edge); bottom: calc(8px + env(safe-area-inset-bottom));
-        border-radius: var(--r-xl); padding: 6px; box-shadow: var(--glass-spec), var(--shadow-lg);
-    }
-    .bottom-nav a { border-radius: calc(var(--r-xl) - 6px); font-weight: 600; color: var(--text-2); white-space: nowrap; }
-    /* 有颱風時共六格：窄螢幕縮小間距與字距，「生成潛勢」才不會折成兩行 */
-    .bottom-nav:has(a:nth-child(6)) { gap: 2px; }
-    .bottom-nav:has(a:nth-child(6)) a { padding-inline: 0; font-size: clamp(.6em, 2.95vw, .66em); }
-    .bottom-nav a.active { color: var(--accent); background: var(--glass-hi); box-shadow: var(--glass-spec); }
-    [data-theme="dark"] .bottom-nav a.active { color: #fff; background: rgba(255,255,255,.16); }
-    .storm-hero { padding: 28px var(--pad); }
-    .hero-inner { padding: 48px calc(var(--edge) + var(--pad)) 56px; }
-    [data-theme="light"] .hero-inner { padding-inline: var(--pad); }
-    [data-theme="light"] .hero { margin: 10px var(--edge) 0; }
+.model-select, .sec-select, .arch-model, .compare-pickers select, .mine-controls select {
+    appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 30px;
+    background: var(--bg) no-repeat right 10px center / 11px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23808080' stroke-width='1.8'/%3E%3C/svg%3E");
 }
-@media (max-width: 600px) {
-    header { flex-wrap: wrap; }
-    :root, [data-theme="light"] { --pad: 16px; --r-xl: 24px; --r-lg: 16px; --r-md: 12px; --r-sm: 8px; }
-    .page { padding: 16px var(--edge) 40px; gap: 16px; }
-    .panel { padding: var(--pad); }
-    .storm-hero { padding: 24px var(--pad); }
-    .stat { padding: 13px 15px; border-radius: var(--r-lg); }
-    .stat-value { font-size: 1.2em; }
-    .hero-inner { padding-block: 40px 44px; }
-    .brand-icon { width: 34px; height: 34px; border-radius: var(--r-sm); }
-    .brand-mark { width: 22px; height: 22px; }
-    .hero-storms { padding: 2px 16px; }
-    /* 手機：每顆排兩行 —— 名字＋強度在上、風速與位置在下，箭頭靠右 */
-    .hero-storms a { gap: 4px 10px; font-size: 1.02rem; }
-    .hero-storms .hs-name { min-width: 0; }
-    .hero-storms a > span[data-i18n^="catname"] { flex: 1 0 auto; }
-    .hero-storms a > span[data-i18n^="catname"] + .sep { display: none; }
-    .hero-storms .hs-go { order: 1; margin-left: 0; }
-    .hero-storms a::after { content: ""; order: 2; flex-basis: 100%; }
-    .hero-storms a > .mono, .hero-storms a > .mono + .sep { order: 3; font-size: .86em; color: rgba(255,255,255,.72); }
-    .hero-cta { flex-wrap: nowrap; gap: 10px; }
-    .btn-primary, .btn-ghost { flex: 1 1 auto; justify-content: center; padding: 13px 12px; white-space: nowrap; font-size: .9em; }
-    .hero-chip { flex: 1 1 30%; }
-    .teaser-img { min-height: 190px; }
-}
+.arch-slider, .timeline, input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 
-/* ── 颱風頁（v7）：上方一條玻璃列 = 分頁＋模式選單；內容單欄 ── */
+/* ── 大地圖（颱風頁最上面）：地圖＋強度圖，強度圖就是時間軸 ── */
+.bigmap {
+    --ink: #fff; --mid: #b4b4b4; --low: #8c8c8c; --line: #333; --gut: max(var(--g0), calc((100% - 1720px) / 2)); color-scheme: dark;
+    display: flex; flex-direction: column; height: calc(100svh - var(--header-h)); min-height: 520px; max-height: 1180px;
+    background: #000; color: #fff; font-size: 14px; line-height: 1.5; letter-spacing: normal; border-bottom: 1px solid var(--border);
+}
+.bigmap p, html[lang^="zh"] .bigmap p { line-height: 1.5; }
+.bigmap button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent; }
+.bigmap button:disabled { color: #5e5e5e; cursor: not-allowed; }
+.bigmap svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.bm-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.bm-box, .bm-map, .bm-box > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bm-map, .bm-map.leaflet-container { background: #000; cursor: crosshair; z-index: 0; font: inherit; }
+.bm-box > canvas { pointer-events: none; z-index: 1; }
+.bm-head, .bm-models, .bm-place, .bm-zoom { position: absolute; z-index: 2; }
+.bm-head { left: var(--gut); top: 18px; pointer-events: none; }
+.bm-storms { display: flex; align-items: baseline; gap: 22px; }
+.bm-storms > * { pointer-events: auto; font-family: var(--display); white-space: nowrap; line-height: 1; color: #8c8c8c; text-decoration: none; font-size: 34px; font-weight: 500; font-stretch: 70%; }
+.bm-storms > a:hover { color: #fff; }
+.bm-storms > h2 { font-size: 112px; font-weight: 800; font-stretch: 112%; color: #fff; margin-left: -5px; letter-spacing: -.035em !important; }
+.bm-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin-top: 6px; font-size: 15px; color: var(--mid); font-variant-numeric: tabular-nums; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.bm-now b { color: #fff; font-weight: 700; font-size: 19px; }
+.bm-models { left: var(--gut); top: 190px; bottom: 10px; display: flex; flex-flow: column wrap; align-content: flex-start; align-items: flex-start; pointer-events: none; margin-left: -10px; }
+.bm-models button { pointer-events: auto; display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 10px; font-size: 15px; font-weight: 500; color: var(--mid); text-shadow: 0 0 4px #000, 0 0 4px #000; white-space: nowrap; }
+.bm-models button:hover:not(:disabled):not([aria-pressed=true]) { color: #fff; }
+.bm-models button[aria-pressed=true] { background: #fff; color: #000; text-shadow: none; font-weight: 600; }
+.bm-models i { width: 16px; height: 3px; background: var(--c); display: none; }
+.bigmap.cmp .bm-models i { display: block; }
+.bm-place { right: var(--gut); top: 18px; width: 268px; background: #000; border: 1px solid var(--line); padding: 14px 16px 16px; }
+.bm-place:empty { display: none; }
+.bm-place h3 { font-size: 17px; font-weight: 700; line-height: 1.35; }
+.bm-place .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bm-place .hd button, .bm-place .mini button { color: var(--mid); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; flex: none; }
+.bm-place .pct { font-size: 60px; line-height: 1; font-weight: 800; font-stretch: 80%; letter-spacing: -.02em; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+.bm-place p { color: var(--mid); font-size: 14px; }
+.bm-place p b { color: #fff; font-weight: 600; }
+.bm-place p + p { margin-top: 8px; }
+.bm-place .hint p { text-wrap: balance; }
+.bm-place .try { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.bm-place .try button { border: 1px solid #6a6a6a; padding: 4px 10px; font-size: 14px; }
+.bm-place .try button:hover { background: #fff; color: #000; border-color: #fff; }
+.bm-place dl { display: grid; grid-template-columns: auto 1fr 38px; gap: 5px 10px; align-items: center; margin-top: 10px; font-size: 13px; }
+.bm-place dt { color: var(--mid); white-space: nowrap; }
+.bm-place dd { margin: 0; height: 5px; background: #1c1c1c; }
+.bm-place dd i { display: block; height: 100%; background: var(--c); }
+.bm-place dd + dd { height: auto; background: none; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bm-zoom { right: var(--gut); bottom: 16px; display: flex; border: 1px solid var(--line); background: #000; }
+.bm-zoom button { width: 38px; height: 38px; display: grid; place-items: center; }
+.bm-zoom button + button { border-left: 1px solid var(--line); }
+.bm-zoom button:hover { background: #fff; color: #000; }
+.bm-deck { flex: none; border-top: 1px solid var(--line); padding: 10px var(--gut) 12px; position: relative; z-index: 3; background: #000; }
+.bm-read { display: flex; align-items: center; gap: 16px; min-height: 36px; }
+.bigmap .bm-play { width: 36px; height: 36px; display: grid; place-items: center; background: #fff; color: #000; flex: none; }
+.bm-play svg { fill: currentColor; stroke: none; }
+.bm-when { font-size: 22px; font-weight: 700; font-stretch: 88%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bm-say { color: var(--mid); flex: 1; font-variant-numeric: tabular-nums; }
+.bm-show { display: flex; gap: 4px; flex: none; }
+.bm-show button, .bm-runs button { height: 30px; padding: 0 10px; color: var(--mid); white-space: nowrap; font-weight: 500; font-variant-numeric: tabular-nums; }
+.bm-show button:hover, .bm-runs button:hover:not([aria-pressed=true]) { color: #fff; }
+.bm-show button[aria-pressed=true] { color: #fff; box-shadow: inset 0 -2px #fff; }
+.bm-runs button[aria-pressed=true] { background: #fff; color: #000; font-weight: 600; }
+.bm-plume { position: relative; height: 196px; margin-top: 6px; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.bm-pc { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bm-foot { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-top: 8px; }
+.bm-runs { display: flex; align-items: center; gap: 2px; margin-left: -10px; overflow-x: auto; scrollbar-width: none; }
+.bm-runs::-webkit-scrollbar, .bm-models::-webkit-scrollbar { display: none; }
+.bm-credit { font-size: 12px; color: var(--low); white-space: nowrap; }
+@media (min-width: 761px) and (max-width: 1040px) { .bm-storms > h2 { font-size: 76px; } .bm-models { top: 152px; } }
+@media (max-height: 820px) and (min-width: 761px) { .bm-storms > h2 { font-size: 76px; } .bm-models { top: 148px; } .bm-models button { height: 26px; font-size: 14px; } .bm-plume { height: 136px; } }
+@media (max-height: 740px) and (min-width: 761px) { .bm-head { top: 10px; } .bm-storms > h2 { font-size: 60px; } .bm-storms > * { font-size: 26px; } .bm-models { top: 112px; } .bm-models button { height: 23px; } .bm-plume { height: 118px; } .bm-deck { padding-bottom: 6px; } .bm-foot { margin-top: 2px; } }
+@media (max-width: 760px) {
+    .bigmap { height: calc(100svh - 60px - env(safe-area-inset-bottom)); min-height: 560px; }        /* 60px＝底部導覽列 */
+    .bm-stage { display: grid; grid-template-rows: auto auto 1fr; } .bm-head { order: 1; } .bm-models { order: 2; } .bm-box { order: 3; min-height: 0; }
+    .bm-head, .bm-models, .bm-box { position: relative; left: auto; top: auto; inset: auto; }
+    .bm-head { padding: 12px var(--gut) 0; background: #000; }
+    .bm-storms { gap: 14px; } .bm-storms > * { font-size: 22px; }
+    .bm-storms > h2 { font-size: 50px; margin-left: -3px; }
+    .bm-storms > a { padding: 12px 0; margin: -12px 0; }
+    .bm-now { font-size: 13px; gap: 0 10px; margin-top: 2px; } .bm-now b { font-size: 16px; }
+    .bm-models { flex-flow: row nowrap; pointer-events: auto; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 6px calc(var(--gut) - 10px) 8px; background: #000; border-bottom: 1px solid var(--line); }
+    .bm-models button { height: 36px; flex: none; }
+    .bm-place { top: auto; width: auto; left: 0; right: 0; bottom: 0; border-width: 1px 0 0; padding: 10px var(--gut) 12px; }
+    .bm-place .pct { font-size: 44px; margin: 0; } .bm-place .hd button { padding: 10px 0 10px 16px; margin: -10px 0; }
+    .bm-place .mini { display: grid; grid-template-columns: auto 1fr; gap: 0 14px; align-items: center; } .bm-place .mini h3 { font-size: 15px; }
+    .bm-place .mini button { min-height: 40px; min-width: 48px; position: absolute; right: var(--gut); top: 2px; text-align: right; }
+    .bm-place p, html[lang^="zh"] .bm-place p { font-size: 13px; line-height: 1.45; } .bm-place p + p { margin-top: 0; }
+    .bm-place dl { grid-template-columns: repeat(3, auto); gap: 3px 8px; justify-content: space-between; font-size: 12px; margin-top: 4px; }
+    .bm-place .cell { display: flex; align-items: center; gap: 5px; white-space: nowrap; } .bm-place .cell::before { content: ""; width: 10px; height: 3px; background: var(--c); }
+    .bm-place .cell dd { all: unset; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .bm-place .hint { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .bm-place .hint .try { margin: 0; flex: none; flex-wrap: nowrap; gap: 6px; } .bm-place .hint .try button { padding: 6px 9px; } .bm-place .hint .try button:nth-child(3) { display: none; }
+    .bm-zoom { bottom: auto; right: 0; top: 0; border-width: 0 0 1px 1px; }
+    .bm-deck { padding: 8px var(--gut); }
+    .bm-read { flex-wrap: wrap; gap: 4px 12px; }
+    .bm-when { font-size: 19px; flex: 1; }
+    .bm-say { order: 5; flex: 1 0 100%; font-size: 13px; min-height: 20px; }
+    .bm-show button { height: 36px; }
+    .bm-plume { height: 142px; margin-top: 4px; }
+    .bm-foot { margin-top: 4px; } .bm-runs button { height: 36px; flex: none; } .bm-credit { display: none; }
+}
+@media (max-width: 760px) and (max-height: 760px) { .bm-plume { height: 112px; } .bm-storms > h2 { font-size: 40px; } .bm-head { padding-top: 10px; } }
+/* 沒有路徑資料時只有名字和現況 */
+.bm-bare { background: #000; color: #fff; padding: 24px var(--gut) 28px; } .bm-bare .bm-head { position: static; padding: 0; }
+
+/* ── 颱風頁：地圖下面的摘要與分頁 ── */
+.storm-summary { margin: 0; max-width: none; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: 0 56px; align-items: start; }
+.storm-summary > p + p { margin-top: 10px; }
+.storm-summary > p { grid-column: 1; font-size: clamp(1.15rem, 1.75vw, 1.5rem); line-height: 1.5; color: var(--text); font-weight: 500; }
+.storm-summary .storm-risk { grid-column: 1; margin-top: 6px; font-size: 15px; }
+.storm-summary .ss-extras { grid-column: 2; grid-row: 1 / span 9; margin: 0; gap: 0; }
+.storm-summary p.ss-extra { padding: 10px 0; border-top: 1px solid var(--border); font-size: 15px; line-height: 1.6; }
+.storm-summary p.ss-extra:last-child { border-bottom: 1px solid var(--border); }
+.storm-summary p.ss-extra svg { display: none; }
+.storm-summary .link-btn { color: inherit; font-weight: 600; }
 .storm-bar {
-    position: sticky; top: calc(var(--header-h) + 22px); z-index: 50;
-    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px;
-    width: max-content; max-width: 100%; margin: 6px auto 4px; padding: 5px;
-    border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line);
-    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
-    box-shadow: var(--glass-spec), var(--shadow-md);
+    position: sticky; top: var(--header-h); z-index: 50; display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap;
+    margin: 0 calc(-1 * var(--gut)) -20px; padding: 10px var(--gut); background: var(--bg); border: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
 }
-.storm-tabs { margin: 0; background: transparent; padding: 0; flex-wrap: nowrap; }
-.storm-tab { padding: 9px 18px; font-size: .92em; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-.storm-tab svg { width: 17px; height: 17px; }
-.model-pick, .sec-pick { display: flex; align-items: center; gap: 8px; padding: 0 2px 0 12px; border-left: 1px solid var(--border);
-              font-size: .84em; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.storm-tabs { margin: 0 auto 0 -12px; }
+.storm-tab { padding: 8px 14px; font-size: 16px; } .storm-tab svg { display: none; }
+.model-pick, .sec-pick { display: flex; align-items: center; gap: 8px; padding: 0; font-size: 14px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
 .sec-pick[hidden] { display: none; }
-.about-tabs { margin: 14px 0 0; padding-left: 1.2em; max-width: 78ch; display: grid; gap: 8px; color: var(--text-2); line-height: 1.6; font-size: .96em; }
-.about-tabs b { color: var(--text); font-weight: 600; }
-.env-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.env-tile { min-width: 0; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
-.env-tile[open] { grid-column: 1 / -1; }
-.env-tile > summary { list-style: none; cursor: pointer; padding: 16px 18px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; border-radius: var(--r-lg); }
-.env-tile > summary::-webkit-details-marker { display: none; }
-.env-tile > summary::after { content: ""; grid-column: 3; grid-row: 1 / span 2; width: 8px; height: 8px; border-right: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2); transform: rotate(45deg); transition: transform .25s; }
-.env-tile[open] > summary::after { transform: rotate(-135deg); }
-.env-tile .env-ic { grid-row: 1 / span 2; display: flex; color: var(--accent); }
-.env-tile .env-ic svg { width: 20px; height: 20px; }
-.env-tile .env-t { font-weight: 700; }
-.env-tile .env-s { grid-column: 2; font-size: .84em; color: var(--text-2); line-height: 1.45; }
-.env-tile > .panel { border: 0 !important; box-shadow: none !important; background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 0; padding: 0 18px 18px; opacity: 1 !important; transform: none !important; }
-.env-tile > .panel > .panel-header { display: none; }
-@media (min-width: 1001px) { .env-tiles.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 1000px) { .env-tiles.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 700px) { .env-tiles, .env-tiles.n4 { grid-template-columns: minmax(0, 1fr); } }
 .sec-select { max-width: 11em; text-overflow: ellipsis; }
-@media (max-width: 600px) {
-    /* 手機：區塊與模式兩個選單排同一列 */
-    .sec-pick > span { display: none; }
-    .sec-pick { border-left: 0; padding-left: 2px; margin-right: auto; }
-    .sec-select { max-width: 9.5em; }
-}
-/* 小目錄的按鈕留在 DOM 裡當資料來源（區塊下拉由它填），本身不顯示 */
-.subnav.pane-nav { display: none !important; }
-/* 全站下拉選單同一個樣式：颱風頁模式選單、互動地圖、歷史頁、生成潛勢比較
-  （歷史頁的選單原本沒有樣式，iOS 會畫成文字貼左邊的原生膠囊） */
-.model-select, .sec-select, .arch-model, .track-map select, .compare-pickers select {
-    appearance: none; -webkit-appearance: none; cursor: pointer;
-    font: inherit; font-size: 1.04em; font-weight: 600; color: var(--text);
-    padding: 7px 32px 7px 14px; border-radius: 999px; border: 1px solid var(--glass-line);
-    background: var(--glass-hi) no-repeat right 12px center / 11px
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237f8c99' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    box-shadow: var(--glass-spec);
-}
-.model-select:focus-visible, .sec-select:focus-visible, .arch-model:focus-visible, .track-map select:focus-visible, .compare-pickers select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-[data-theme="dark"] :is(.model-select, .arch-model, .track-map select, .compare-pickers select) option { background: #1b2533; color: #f1f5fa; }
 .storm-bar.no-pick .model-pick { display: none; }
-.tab-pane { display: flex; flex-direction: column; gap: 24px; }
-.tab-pane.swap-in { animation: swapIn .45s var(--ease-out); }
-
+.tab-pane { display: flex; flex-direction: column; gap: 44px; }
+.tab-pane.swap-in, .model-panel.swap-in, .compare { animation: none; }
+.tab-pane > .panel:first-child { border-top: 0; }
+.subnav.pane-nav { display: none !important; }        /* 小目錄的按鈕留在 DOM 裡當資料來源（區塊下拉由它填），本身不顯示 */
 /* 各圖的模式分頁交給上方選單；同一模式有系集／決定性兩種時才留兩顆小分頁 */
 .seg.mt-linked { display: none; }
 .seg.mt-linked.mt-variants { display: inline-flex; }
 .model-tab-btn[hidden] { display: none; }
-.mt-shown { margin-left: 4px; padding: 3px 10px; border-radius: 999px; font-size: .72em; font-weight: 600;
-            letter-spacing: .01em; background: var(--accent-lo); color: var(--accent); }
+.mt-shown { margin-left: 2px; font-size: 15px; font-weight: 500; color: var(--text-2); }
 .mt-shown:empty { display: none; }
-.mt-shown.miss { background: var(--surface-3); color: var(--text-2); }
+.model-label { background: none; color: var(--text-2); padding: 0; }
+.sec-group-title, html[lang^="zh"] .sec-group-title { font-weight: 700; letter-spacing: 0; border-bottom: 0; }
+.env-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; align-items: start; }
+.env-tile { min-width: 0; border-top: 1px solid var(--border); }
+.env-tile[open] { grid-column: 1 / -1; }
+.env-tile > summary { list-style: none; cursor: pointer; padding: 14px 4px 18px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; }
+.env-tile > summary::-webkit-details-marker { display: none; }
+.env-tile > summary::after { content: ""; grid-column: 2; grid-row: 1 / span 2; width: 9px; height: 9px; border-right: 2px solid var(--text); border-bottom: 2px solid var(--text); transform: rotate(45deg); }
+.env-tile[open] > summary::after { transform: rotate(-135deg); }
+.env-tile .env-ic { display: none; }
+.env-tile .env-t { font-size: 1.15rem; line-height: 1.5; font-weight: 700; } .env-tile > summary:hover .env-t { text-decoration: underline; text-underline-offset: 4px; }
+.env-tile .env-s { grid-column: 1; font-size: 14px; color: var(--text-2); line-height: 1.45; }
+.env-tile > .panel { border: 0; padding: 0 0 18px; } .env-tile > .panel > .panel-header { display: none; }
+@media (min-width: 1001px) { .env-tiles.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .env-tiles.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* 圖說收合：「ⓘ 怎麼看這張圖」 */
+/* ── 圖、播放器 ── */
+.zoomable { background: #fff; border: 0; border-radius: 0; box-shadow: none; }
+.zoomable.loaded:not(.frame-stage):not(.broken), .cmp-stage { margin-inline: 0; }
+.zoomable > img:not(.frame) { margin-inline: 0; }
+.zoomable.loaded:hover > img:not(.frame) { transform: none; }
+.js .zoomable > img:not(.frame) { transform: none; transition: opacity .3s; }
+.zoom-hint { border-radius: 0; background: #000; right: 0; bottom: 0; }
+/* 播放器寬度依圖的長寬比收窄，圖被限高時兩旁不留白 */
+.player { width: min(100%, calc((100vh - var(--header-h) - 190px) * var(--arv, 1.6))); margin-inline: 0; background: none; border: 0; border-radius: 0; }
+.player-controls { background: none; border: 0; padding: 12px 0; }
+.pc-main { width: 42px; height: 42px; border-radius: 0; background: var(--text); color: var(--bg); border: 0; box-shadow: none; }
+.pc-main:hover { transform: none; } .player.playing .pc-main { animation: none; }
+.speed-seg { background: none; border: 0; border-radius: 0; padding: 0; }
+.speed-btn { border-radius: 0; color: var(--text-2); } .speed-btn.active { background: var(--text); color: var(--bg); box-shadow: none; }
+.timeline { height: 3px; border-radius: 0; background: linear-gradient(90deg, var(--text) 0 var(--fill, 0%), var(--border) var(--fill, 0%) 100%); }
+.timeline::-webkit-slider-thumb { width: 12px; height: 22px; border-radius: 0; background: var(--text); border: 0; box-shadow: none; }
+.timeline::-moz-range-thumb { width: 12px; height: 22px; border-radius: 0; background: var(--text); border: 0; }
+.cmp-stage { border: 0; } .cmp-handle span { border-radius: 0; color: #000; box-shadow: none; } .cmp-handle::before { box-shadow: 0 0 0 1px #000; }
+.pick-dot.a { background: var(--text); } kbd { border-radius: 0; }
+.map-note, html[lang^="zh"] .map-note { max-width: 58rem; font-size: 14px; line-height: 1.7; color: var(--text-2); }
 .note-fold { margin-top: 10px; }
-.note-fold > summary {
-    list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 12px 5px 9px; border-radius: 999px; font-size: .8em; font-weight: 600; color: var(--text-3);
-    transition: background .2s, color .2s;
-}
+.note-fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 5px 0; font-size: 14px; color: var(--text-2); }
 .note-fold > summary::-webkit-details-marker { display: none; }
-.note-fold > summary::before { content: ""; width: 15px; height: 15px; flex: 0 0 auto; background: currentColor;
-    -webkit-mask: var(--ic-info) center / contain no-repeat; mask: var(--ic-info) center / contain no-repeat; }
-.note-fold > summary:hover, .note-fold[open] > summary { background: var(--surface-2); color: var(--text-2); }
+.note-fold > summary::before { content: ""; width: 15px; height: 15px; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic-info) center / contain no-repeat; mask: var(--ic-info) center / contain no-repeat; }
 .note-fold > .map-note { margin-top: 6px; }
-.note-fold > summary .nf-lead { color: var(--text-2); font-weight: 500; }
-.note-fold > summary .nf-more { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.note-fold > summary .nf-more { color: var(--text); font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 4px; }
 .note-fold[open] > summary .nf-lead { display: none; }
-.jtwc-src { margin-top: 10px; font-size: .78em; color: var(--text-3); }
+.jtwc-src { margin-top: 10px; font-size: 13px; color: var(--text-3); }
 
-@media (max-width: 900px) {
-    .storm-bar { top: 8px; }
+/* ── 表格 ── */
+.city-table-wrap {
+    background:
+        linear-gradient(to right, var(--solid) 30%, transparent) left / 40px 100% no-repeat local,
+        linear-gradient(to left, var(--solid) 30%, transparent) right / 40px 100% no-repeat local,
+        linear-gradient(to right, var(--surface-3), transparent) left / 18px 100% no-repeat scroll,
+        linear-gradient(to left, var(--surface-3), transparent) right / 18px 100% no-repeat scroll;
 }
+.city-table { border-spacing: 2px; font-size: 14px; } .city-table td { border-radius: 0; font-weight: 600; }
+.city-table th:first-child, .city-table td.c-name { background: var(--solid); }
+.city-toggle { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.cl-history > summary, .cl-list li::marker { color: var(--text); }
+
+/* ── 歷史 ── */
+.arch-grid { gap: 0 4px; margin-inline: -12px; }
+.arch-card, .arch-card:hover { background: none; border: 0; border-radius: 0; box-shadow: none; transform: none; }
+.arch-card { padding: 14px 12px 18px; } .arch-card::before { content: ""; position: absolute; inset: 0 12px auto; height: 1px; background: var(--border); }
+.arch-name { font-size: 1.9rem; font-weight: 700; font-stretch: 88%; letter-spacing: -.02em !important; line-height: 1.1; }
+.arch-card:hover .arch-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.arch-card.active { background: var(--text); color: var(--bg); box-shadow: none; }
+.arch-card.active :is(.arch-meta, .arch-fig, .arch-fig b) { color: inherit; }
+.arch-live { background: none; color: inherit; padding: 0; letter-spacing: 0; font-size: 13px; font-weight: 500; text-decoration: none; }
+.arch-year { font-size: 1.3rem; color: var(--text); margin: 0 0 -28px; }
+.arch-detail .arch-map { border: 0; background: #000; } .arch-map.leaflet-container { background: #000; font: inherit; }
+.arch-map .leaflet-bar, .arch-map .leaflet-bar a { border-radius: 0; background: #000; color: #fff; border-color: #333; box-shadow: none; }
+.arch-map .leaflet-bar { border: 1px solid #333; } .arch-map .leaflet-bar a:hover { background: #fff; color: #000; }
+.arch-map.leaflet-container .leaflet-control-attribution { background: #000; color: #8c8c8c; font-size: 12px; } .arch-map.leaflet-container .leaflet-control-attribution a { color: inherit; } .leaflet-attribution-flag { display: none !important; }
+.leaflet-tooltip { border-radius: 0; border: 0; box-shadow: none; background: #fff; color: #000; } .leaflet-tooltip::before { display: none; }
+
+/* ── 說明、頁尾、放大檢視 ── */
+.about-grid { gap: 44px 56px; }
+.about-tabs { margin: 14px 0 0; padding-left: 1.2em; max-width: 78ch; display: grid; gap: 8px; color: var(--text-2); line-height: 1.6; font-size: 15px; }
+.about-tabs b { color: var(--text); font-weight: 600; }
+.scale-table { gap: 0; } .scale-row { background: none; border-radius: 0; border-top: 1px solid var(--border); padding: 9px 0; font-weight: 500; }
+.keys-list div { border-bottom: 1px solid var(--border); }
+.cl-count { background: none; border-radius: 0; padding: 0; }
+footer { border-top: 1px solid var(--border); margin: 0; padding: 32px 0 20px; position: relative; }
+.footer-inner { max-width: calc(1720px + 2 * var(--gut)); padding: 0 var(--gut); background: none; border: 0; box-shadow: none; }
+.footer-brand p { max-width: 62ch; } .footer-copy { border-top: 0; }
+.footer-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.lightbox { background: #000; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lightbox img { border-radius: 0; box-shadow: none; } .lightbox .lb-hint { border-radius: 0; background: #000; }
+.lb-close { border-radius: 0; color: #000; background: #fff; border: 0; } .lb-close:hover { background: #b4b4b4; }
+.v3d { margin: 0; } .v3d-wait { border-radius: 0; background: #000; color: #b4b4b4; min-height: max(calc(100svh - var(--header-h)), 660px); }
+
+/* 寬螢幕：標題、分頁、說明排在左欄，圖在右欄，跟大地圖左邊的模式欄對齊 */
+@media (min-width: 1180px) {
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)), .genesis-single > .model-panel { display: grid; grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; gap: 0 44px; align-items: start; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > :is(.zoomable, .model-panel, .player), .genesis-single > .model-panel > .zoomable { grid-column: 2; grid-row: 1 / span 4; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .city-table-wrap { grid-column: 2; margin-top: 16px; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .panel-header { flex-direction: column; align-items: flex-start; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .seg { flex-wrap: wrap; overflow: visible; margin: 0 0 12px -12px; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .note-fold { margin-top: 0; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .note-fold > summary { display: block; line-height: 1.65; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .note-fold > summary::before { display: none; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .note-fold > summary .nf-more { display: inline-block; margin-top: 4px; }
+    .genesis-single > .model-panel > .map-note { margin-top: 0; }
+}
+@media (max-width: 900px) {
+    /* 手機頁首有兩列，黏在上面太佔畫面：讓它跟著捲走，只留分頁列黏在上方 */
+    :root, [data-theme="light"] { --g0: 16px; }
+    header { position: relative; padding: 10px var(--gut) 8px; gap: 6px 10px; }
+    .page { padding: 28px var(--gut) 48px; gap: 36px; }
+    .storm-bar { top: 0; } .panel, .maps-grid { scroll-margin-top: 110px; }
+    .storm-summary { grid-template-columns: minmax(0, 1fr); gap: 10px; } .storm-summary .ss-extras { grid-column: 1; grid-row: auto; margin-top: 8px; }
+    .genesis-teaser { gap: 20px; }
+    .bottom-nav { left: 0; right: 0; bottom: 0; gap: 0; padding: 0 0 env(safe-area-inset-bottom); background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; animation: none; }
+    .bottom-nav a { border-radius: 0; min-height: 60px; justify-content: center; font-size: 12px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+    .bottom-nav a svg { width: 20px; height: 20px; }
+    /* 有颱風時共六格：窄螢幕縮小字級，「生成潛勢」才不會折成兩行 */
+    .bottom-nav:has(a:nth-child(6)) a { padding-inline: 0; font-size: clamp(10px, 2.95vw, 12px); }
+    .bottom-nav a.active, [data-theme="dark"] .bottom-nav a.active { color: var(--bg); background: var(--text); }
+    .bottom-nav a.active svg { transform: none; }
+    .bn-count { border-radius: 0; }
+    body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+    .hero-inner { padding: 40px var(--gut) 48px; }
+}
+@media (max-width: 700px) { .env-tiles, .env-tiles.n4 { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
-    /* 手機：分頁佔滿一列，模式選單縮在第二列右邊 */
-    .storm-bar { width: 100%; border-radius: var(--r-xl); padding: 4px; justify-content: flex-end; }
-    .storm-tabs { width: 100%; justify-content: space-between; }
-    .storm-tab { flex: 1 1 0; padding: 8px 4px; font-size: .86em; }
-    .storm-tab svg { display: none; }
-    .model-pick { border-left: 0; padding: 0 2px 2px; font-size: .78em; }
-    .model-select { padding: 5px 28px 5px 12px; }
-    .tab-pane { gap: 16px; }
+    header { flex-wrap: wrap; } .update-badge { padding-left: 0; }
+    .page { padding: 24px var(--gut) 40px; }
+    .hero { min-height: calc(100svh - 150px); }
+    .hero-inner { padding-block: 32px 40px; }
+    .hero-title.storm-name, html[lang^="zh"] .hero-title.storm-name, .hero-names li:first-child .hn { font-size: clamp(3.6rem, 20vw, 5.4rem); }
+    .hero-cta { flex-wrap: nowrap; } .btn-primary { flex: none; }
+    .teaser-img { min-height: 200px; }
+    .arch-name { font-size: 1.6rem; }
+    /* 分頁佔滿一列，區塊與模式兩個選單排第二列 */
+    .storm-bar { padding-block: 6px; gap: 6px; } .storm-tabs { width: 100%; margin: 0; } .storm-tab { flex: 1 1 0; min-width: 0; padding: 8px 2px; text-align: center; font-size: 15px; }
+    html[lang="en"] .storm-tab { flex: 1 1 auto; font-size: 14px; padding-inline: 0; }
+    .sec-pick > span { display: none; } .sec-pick { margin-right: auto; } .sec-select { max-width: 9.5em; }
+    .tab-pane { gap: 36px; }
 }
 """
 
@@ -5650,17 +5495,15 @@ const I18N = {
     'arch.all':         'Show every run',
     'arch.noscore':     'No verified forecasts for this storm yet.',
     'note.arch.trend':  'The last version drawn before the storm ended: ensemble-mean (or deterministic) tracks from every run, older = lighter &nbsp;·&nbsp; Shows which way successive forecasts shifted',
-    'note.arch.map':    'Thick colored line = the real JTWC track, colored by intensity &nbsp;·&nbsp; Orange = the selected run\'s forecast, with a dot every 24 h &nbsp;·&nbsp; Thin lines = all other runs of the same model, light = older, dark = newer &nbsp;·&nbsp; Drag the slider to step through the runs; the number after each model is how many runs were saved',
-    'hero.eyebrow.live':  'Now tracking',
+    'note.arch.map':    'Thick colored line = the real JTWC track, colored by intensity &nbsp;·&nbsp; Orange = the selected run\'s forecast, with a dot every 24 h &nbsp;·&nbsp; Thin lines = all other runs of the same model, dim = older, bright = newer &nbsp;·&nbsp; Drag the slider to step through the runs; the number after each model is how many runs were saved',
     'hero.eyebrow.multi': 'Now tracking {count} storms',
-    'hero.eyebrow.quiet': 'Western Pacific · Monitoring',
     'hero.quiet.title': 'All quiet in the Western Pacific',
     'hero.quiet.sub':   'No active tropical cyclones right now. The genesis outlook shows where ensemble members hint at something forming next.',
     'hero.quiet.some':  'No active tropical cyclones right now, but {k} of {n} models show a signal that a new tropical storm may form within 5–15 days (strongest: {top}, {p} of members).',
     'hero.quiet.none':  'No active tropical cyclones, and none of the {n} models shows a clear signal of a new tropical storm within 5–15 days.',
     'hero.quiet.zero':  'No active tropical cyclones, and none of the {n} models forecasts a new tropical storm within 5–15 days.',
-    'hero.live.sub':    '{count} active systems · ensemble guidance from {models} models, refreshed every 10–15 minutes.',
-    'hero.live.sub1':   '1 active system · ensemble guidance from {models} models, refreshed every 10–15 minutes.',
+    'hero.live.sub':    '{count} active systems, with ensemble guidance from {models} models, refreshed every 10–15 minutes.',
+    'hero.live.sub1':   '1 active system, with ensemble guidance from {models} models, refreshed every 10–15 minutes.',
     'hero.cta.storm':   'Open forecast',
     'hero.cta.genesis': 'Genesis outlook',
     'hero.now':         'Current time',
@@ -5681,16 +5524,16 @@ const I18N = {
     'models.on':        'Output in this run',
     'models.off':       'No output in this run',
     'models.stormonly': 'Runs only when a storm is active',
-    'tile.open':        'Open full forecast →',
+    'tile.open':        'Open full forecast',
     'genesis.teaser':   'Where might the next storm form? Explore ensemble genesis signals from {n} models.',
     'genesis.sum.some': '{k} of {n} models show a genesis signal: at least 10% of members forecast a new tropical storm. Strongest: {top}, {p}.',
     'genesis.sum.none': 'None of the {n} models shows a clear genesis signal (10% of members or more). Highest: {top}, {p}.',
     'genesis.sum.zero': 'No member of any of the {n} models forecasts a new tropical storm in this run.',
     'genesis.share.note': 'Percentage on each tab = share of ensemble members in which a new system forms south of 30°N in the map area, lasts at least 12 h and reaches tropical-storm strength (34 kt). Weaker lows are drawn on the map but not counted, and neither are storms already being tracked. The GEFS map also shows extratropical cyclones (lows with a cold core), which are not counted either. Forecast length: GEFS 5 days, ECMWF-ENS 6 or 15 days, the others 15 days.',
     'steer.teaser':     'Which way would the large-scale flow carry a storm, and where is the cold air? 500 hPa height with the edge of the subtropical high (the 5880 line), and 850 hPa temperature and wind, now to +120 h.',
-    'steer.open':       'View upper-air maps →',
+    'steer.open':       'View upper-air maps',
     'panel.upper':      'Upper-air maps',
-    'genesis.open':     'Explore outlook →',
+    'genesis.open':     'Explore outlook',
     'genesis.compare':  'Compare models',
     'genesis.compare.hint': 'Drag the divider to compare two models',
     'empty.title':      'No Active Systems',
@@ -5719,17 +5562,9 @@ const I18N = {
     'sub.strike':       'Strike Prob.',
     'panel.strike':     'Strike Probability',
     'note.strike':      'Share of ensemble members whose track passes within 1° (~111 km) of each 0.1° grid point at any time in the forecast &nbsp;·&nbsp; Intensity is not considered',
-    'sub.tmap':         'Map',
     'panel.tmap':       'Interactive Track Map',
-    'tmap.members':     'Members',
-    'tmap.mean':        'Mean',
-    'tmap.det':         'Deterministic',
-    'tmap.init':        'Init',
-    'tmap.compare':     'Compare models',
     'run.latest':       'Latest',
-    'tmap.all':         'All',
-    'tmap.na':          'not issued yet',
-    'note.tmap':        'Drag / scroll to zoom &nbsp;·&nbsp; Hover a line for member, time (UTC) and wind &nbsp;·&nbsp; Member colors = intensity &nbsp;·&nbsp; Compare: pick any models, one color each, dashed = deterministic &nbsp;·&nbsp; Init buttons switch every model to the same run &nbsp;·&nbsp; Untick "Full tracks" to scrub by forecast hour: tracks are drawn up to that hour and a dot marks where every member puts the center then, so the spread of dots is the position uncertainty',
+    'note.tmap':        'Lines = ensemble members, colored by intensity; white line = their mean, with a dot every 24 h; white ring = the mean position at the chosen time &nbsp;·&nbsp; Drag the intensity chart below the map to change the time &nbsp;·&nbsp; Tap a place to see the share of members passing within 1° (about 111 km) and when; the other tracks fade &nbsp;·&nbsp; Compare models: pick any models, one color each &nbsp;·&nbsp; Zoom with the buttons, two fingers, or Ctrl / ⌘ + scroll wheel &nbsp;·&nbsp; The share is how many members agree, not an official probability',
     'sub.score':        'Verification',
     'panel.score':      'Track Error by Model',
     'score.model':      'Model',
@@ -5773,10 +5608,6 @@ const I18N = {
     'about.alerts':     'Alerts',
     'about.alerts.text': 'New systems, naming, intensity-category changes, forecast shifts of 150 km or more and Taiwan landfall chance changes of 10 points or more, as soon as an update notices them.',
     'about.alerts.sub': 'Subscribe:',
-    'tmap.full':        'Full tracks',
-    'tmap.opts':        'Map options',
-    'tmap.spread':      '{m}: 67% of members within {km} km at +{h} h',
-    'tmap.play':        'Play through the forecast hours',
     'sub.mine':         'My location',
     'panel.mine':       'Risk at a location',
     'mine.geo':         'Use my location',
@@ -5801,7 +5632,7 @@ const I18N = {
     'season.note':      'Every verified forecast of the {y} season, all storms together, scored against the JTWC warning positions. Storms: {n}.',
     'season.chart.y':   '72 h mean track error (km), homogeneous sample, by storm',
     'season.table':     'All storms · error by lead time',
-    'sum.verif':        'See Verification →',
+    'sum.verif':        'See Verification',
     'frag.failed':      'Could not load this section. Check your connection and tap the tab again.',
     'score.tab.allst.all': 'All storms · all forecasts',
     'score.tab.storm.homog': 'This storm · homogeneous',
@@ -5998,17 +5829,15 @@ const I18N = {
     'arch.all':         '顯示所有期數',
     'arch.noscore':     '這顆颱風還沒有可校驗的預報。',
     'note.arch.trend':  '颱風結束前畫的最後一版：每一期的系集平均（或決定報）路徑，越舊越淡 &nbsp;·&nbsp; 看預報一路往哪個方向修正',
-    'note.arch.map':    '粗的彩色線＝JTWC 實際路徑，依強度上色 &nbsp;·&nbsp; 橘線＝選取那一期的預報，每 24 小時一個圓點 &nbsp;·&nbsp; 細線＝同一模式的其他期數，淺＝較舊、深＝較新 &nbsp;·&nbsp; 拖動滑桿逐期查看；模式名稱後的數字是存了幾期',
-    'hero.eyebrow.live':  '正在追蹤',
+    'note.arch.map':    '粗的彩色線＝JTWC 實際路徑，依強度上色 &nbsp;·&nbsp; 橘線＝選取那一期的預報，每 24 小時一個圓點 &nbsp;·&nbsp; 細線＝同一模式的其他期數，暗＝較舊、亮＝較新 &nbsp;·&nbsp; 拖動滑桿逐期查看；模式名稱後的數字是存了幾期',
     'hero.eyebrow.multi': '正在追蹤 {count} 個颱風',
-    'hero.eyebrow.quiet': '西北太平洋 · 監測中',
     'hero.quiet.title': '目前風平浪靜',
     'hero.quiet.sub':   '目前沒有活躍的熱帶氣旋。生成潛勢圖顯示各系集成員認為下一個系統可能在哪裡形成。',
     'hero.quiet.some':  '目前沒有活躍的熱帶氣旋，但 {n} 個模式中有 {k} 個顯示未來 5～15 天可能有新的熱帶風暴生成（訊號最強的是 {top}，{p} 的成員）。',
     'hero.quiet.none':  '目前沒有活躍的熱帶氣旋，{n} 個模式在未來 5～15 天也都沒有明顯的生成訊號。',
     'hero.quiet.zero':  '目前沒有活躍的熱帶氣旋，{n} 個模式在未來 5～15 天也都沒有預測新的熱帶風暴生成。',
-    'hero.live.sub':    '{count} 個活躍系統 · 綜合 {models} 個模式的系集預報，每 10–15 分鐘更新。',
-    'hero.live.sub1':   '1 個活躍系統 · 綜合 {models} 個模式的系集預報，每 10–15 分鐘更新。',
+    'hero.live.sub':    '目前有 {count} 個活躍的系統，綜合 {models} 個模式的系集預報，每 10–15 分鐘更新。',
+    'hero.live.sub1':   '目前有 1 個活躍的系統，綜合 {models} 個模式的系集預報，每 10–15 分鐘更新。',
     'hero.cta.storm':   '查看預報',
     'hero.cta.genesis': '生成潛勢',
     'hero.now':         '現在時間',
@@ -6029,16 +5858,16 @@ const I18N = {
     'models.on':        '本次有產出',
     'models.off':       '本次沒有產出',
     'models.stormonly': '只在有颱風時執行',
-    'tile.open':        '查看完整預報 →',
+    'tile.open':        '查看完整預報',
     'genesis.teaser':   '下一個颱風可能在哪裡生成？查看 {n} 個模式的系集生成訊號。',
     'genesis.sum.some': '{n} 個模式中有 {k} 個有生成訊號（至少 10% 的成員預測會有新的熱帶風暴）。最強的是 {top}：{p}。',
     'genesis.sum.none': '{n} 個模式都沒有明顯的生成訊號（10% 以上的成員才算）。最高的是 {top}：{p}。',
     'genesis.sum.zero': '這一期 {n} 個模式的所有成員都沒有預測新的熱帶風暴生成。',
     'genesis.share.note': '分頁上的百分比＝預測會有新系統的成員比例：生成點在 30°N 以南、走進圖中範圍、延續至少 12 小時，而且達到熱帶風暴強度（34 kt）才算。較弱的低壓會畫在圖上但不列入計算，已經在追蹤的颱風也不算。GEFS 的圖上也會有溫帶氣旋（冷心的低壓），同樣不列入計算。預報長度：GEFS 5 天、ECMWF-ENS 6 或 15 天、其他 15 天。',
     'steer.teaser':     '大環境的氣流會把颱風往哪裡帶、冷空氣到哪裡了？500 hPa 高度與太平洋高壓邊緣（5880 線），以及 850 hPa 氣溫與風場，從現在到 +120 小時。',
-    'steer.open':       '看高空圖 →',
+    'steer.open':       '看高空圖',
     'panel.upper':      '高空圖',
-    'genesis.open':     '查看生成潛勢 →',
+    'genesis.open':     '查看生成潛勢',
     'genesis.compare':  '模式比較',
     'genesis.compare.hint': '拖曳分隔線比較兩個模式',
     'empty.title':      '目前無活躍系統',
@@ -6047,14 +5876,14 @@ const I18N = {
     'empty.desc':       '目前沒有發展中的系統，每 10–15 分鐘自動更新',
     'storm.subtitle':   '西北太平洋熱帶氣旋',
     'badge.live':       '即時',
-    'catname.TD':       '熱帶性低氣壓',
-    'catname.TS':       '熱帶風暴',
-    'catname.Cat1':     '一級颱風',
-    'catname.Cat2':     '二級颱風',
-    'catname.Cat3':     '三級颱風',
-    'catname.Cat4':     '四級颱風',
-    'catname.Cat5':     '五級超級颱風',
-    'catname.Unknown':  '強度未知',
+    'catname.TD':       'Tropical Depression',
+    'catname.TS':       'Tropical Storm',
+    'catname.Cat1':     'Category 1 Typhoon',
+    'catname.Cat2':     'Category 2 Typhoon',
+    'catname.Cat3':     'Category 3 Typhoon',
+    'catname.Cat4':     'Category 4 Typhoon',
+    'catname.Cat5':     'Category 5 Super Typhoon',
+    'catname.Unknown':  'Intensity unknown',
     'stat.time':        '觀測時間',
     'stat.pos':         '中心位置',
     'stat.wind':        '最大風速',
@@ -6067,17 +5896,9 @@ const I18N = {
     'sub.strike':       '侵襲機率',
     'panel.strike':     '侵襲機率',
     'note.strike':      '各 0.1° 格點：預報期間內路徑曾通過其 1°（約 111 公里）以內的系集成員比例 &nbsp;·&nbsp; 不考慮強度',
-    'sub.tmap':         '互動地圖',
     'panel.tmap':       '互動式路徑地圖',
-    'tmap.members':     '成員',
-    'tmap.mean':        '平均',
-    'tmap.det':         '決定報',
-    'tmap.init':        '起報',
-    'tmap.compare':     '多模式比較',
     'run.latest':       '最新',
-    'tmap.all':         '全部',
-    'tmap.na':          '尚未出報',
-    'note.tmap':        '拖曳、滾輪縮放 &nbsp;·&nbsp; 滑鼠移到線上看成員、時間（UTC）與風速 &nbsp;·&nbsp; 成員顏色＝強度 &nbsp;·&nbsp; 多模式比較：模式可任選、全部也行，一個模式一種顏色，虛線＝決定報 &nbsp;·&nbsp; 起報時間按鈕：所有模式一起切到同一期 &nbsp;·&nbsp; 取消「完整路徑」就能依預報時數拉動：路徑只畫到那個時數，並以點標出每個成員那一刻的中心位置，點的散布就是位置的不確定性',
+    'note.tmap':        '線＝每個系集成員，依強度上色；白線＝平均，每 24 小時一個白點；白圈＝所選時間的平均位置 &nbsp;·&nbsp; 在地圖下方的強度圖左右拖曳就能換時間 &nbsp;·&nbsp; 點一個地方，看有多少成員通過 1°（約 111 公里）以內、什麼時候到，其他路徑會變淡 &nbsp;·&nbsp; 比較模式：模式可任選，一個模式一種顏色 &nbsp;·&nbsp; 用按鈕、兩指，或 Ctrl／⌘＋滾輪縮放 &nbsp;·&nbsp; 比例代表成員之間的一致程度，不是官方機率',
     'sub.score':        '校驗',
     'panel.score':      '模式路徑誤差',
     'score.model':      '模式',
@@ -6121,10 +5942,6 @@ const I18N = {
     'about.alerts':     '通知',
     'about.alerts.text': '新系統、命名、強度分級變化、預報路徑移動 150 公里以上、登陸臺灣機率變動 10 個百分點以上，更新一發現就發出。',
     'about.alerts.sub': '訂閱：',
-    'tmap.full':        '完整路徑',
-    'tmap.opts':        '地圖選項',
-    'tmap.spread':      '{m}：+{h} 小時有 67% 成員在 {km} 公里內',
-    'tmap.play':        '依預報時數播放',
     'sub.mine':         '我的位置',
     'panel.mine':       '指定地點的風險',
     'mine.geo':         '使用我的位置',
@@ -6149,7 +5966,7 @@ const I18N = {
     'season.note':      '{y} 年所有颱風的校驗合計，以 JTWC 警報位置為實況；共 {n} 顆颱風。',
     'season.chart.y':   '各颱風 72 小時平均路徑誤差（公里，同質樣本）',
     'season.table':     '所有颱風・各時數誤差',
-    'sum.verif':        '看校驗 →',
+    'sum.verif':        '看校驗',
     'frag.failed':      '這一區載入失敗，請確認網路後再點一次分頁。',
     'score.tab.allst.all': '所有颱風・全部樣本',
     'score.tab.storm.homog': '這顆颱風・同質樣本',
@@ -6807,6 +6624,7 @@ function pickModel(view, name, save = true) {
     const sel = $('.model-select', view);
     if (sel && sel.value !== name) sel.value = name;
     if (save) try { sessionStorage.setItem('model', name); } catch (e) {}
+    view.dispatchEvent(new CustomEvent('modelpick', { detail: name }));      // 大地圖也換成同一個模式
     requestAnimationFrame(updateIndicators);
 }
 function initStormTabs() {
@@ -6860,11 +6678,7 @@ function staggerReveals() {
     });
 }
 
-// ── 互動式路徑地圖（Leaflet；捲到才載入函式庫與資料）──────────────
-// 比較模式的模式配色：每個模式固定一種顏色（與強度色階無關），全部疊在一起也分得開
-const TM_CMP_COLORS = {'WN3-C': '#7C3AED', 'WN2-C r2': '#2563EB', 'WN2-C r1': '#06B6D4', 'GENC': '#65A30D',
-                       'AIFS': '#D946EF', 'ECMWF': '#DC2626', 'AIGFS': '#059669', 'GFS': '#F59E0B'};
-const TM_CMP_EXTRA = ['#0EA5E9', '#F97316', '#64748B', '#A16207'];   // 沒列到的新模式依序輪用
+// ── 地圖：颱風頁的大地圖（webmap/bigmap.js）與歷史頁共用 Leaflet、海岸線與強度配色，捲到才載入 ──
 const TM_COLORS = {TD:'#8A97A6', TS:'#2E86C8', Cat1:'#1FA97E', Cat2:'#E0AC2B', Cat3:'#EE7A22', Cat4:'#DC3A4E', Cat5:'#A548C8'};
 function tmCat(kt) {
     if (kt == null) return 'TD';
@@ -6886,323 +6700,26 @@ function loadLeaflet() {
     });
     return leafletP;
 }
-function tmTiles(L) {
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    // Esri 灰階底圖：不需金鑰（CARTO 底圖已改成要 API key）
-    return L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${dark ? 'World_Dark_Gray_Base' : 'World_Light_Gray_Base'}/MapServer/tile/{z}/{y}/{x}`,
-        {attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ', maxZoom: 10});
-}
-async function initTrackMap(box) {
+const mapModule = name => import(new URL(SITE.map.replace('bigmap.js', name), document.baseURI).href);
+async function initBigMap(box) {
     if (box.dataset.ready) return;
     box.dataset.ready = '1';
-    const el = box.querySelector('.tm-map');
+    const view = box.closest('.view'), sel = $('.model-select', view);
     try {
-        const [L, data] = await Promise.all([loadLeaflet(), fetch(box.dataset.src).then(r => r.json())]);
-        const map = L.map(el, {preferCanvas: true}).setView([20, 130], 4);
-        let tiles = tmTiles(L).addTo(map);
-        // 切換深淺主題時換底圖
-        new MutationObserver(() => { map.removeLayer(tiles); tiles = tmTiles(L).addTo(map); })
-            .observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
-        const layer = L.layerGroup().addTo(map);
-        const sel = box.querySelector('.tm-model');
-        const showM = box.querySelector('.tm-members');
-        const showA = box.querySelector('.tm-mean');
-        const showD = box.querySelector('.tm-det');
-        Object.keys(data.models).forEach(m => sel.add(new Option(m, m)));
-        const pad = n => String(n).padStart(2, '0');
-        const fmtAt = (iso, h) => {
-            const d = new Date(new Date(iso).getTime() + h * 3600e3);
-            return `${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())} ${pad(d.getUTCHours())}Z`;
-        };
-        // cur＝目前畫的資料：「最新」是 data（各模式各自最新一期），選了某期就換成那期的檔（所有模式同一期）
-        let cur = data, run = null;
-        const fmt = (m, h) => fmtAt((cur.inits || {})[m] || cur.init, h);
-        const has = m => {
-            const d = cur.models[m];
-            return !!d && ((d.members || []).length > 0 || (d.mean || []).length > 0 || (d.det || []).length > 1);
-        };
-        // 經度展開：跨換日線時不會連到地球另一邊
-        const unwrap = pts => {
-            let prev = null;
-            return pts.map(p => {
-                let lon = p[1];
-                if (prev != null) { while (lon - prev > 180) lon -= 360; while (lon - prev < -180) lon += 360; }
-                prev = lon;
-                return [p[0], lon, p[2], p[3]];
-            });
-        };
-        // 多模式比較（仿 Weather Lab）：模式數不限，每個模式固定一種顏色；成員、平均、決定報都用該模式的顏色
-        const cmpBtn = box.querySelector('.tm-cmp-btn');
-        const chipBox = box.querySelector('.tm-chips');
-        const names = Object.keys(data.models);
-        const palette = {};
-        names.filter(m => !TM_CMP_COLORS[m]).forEach((m, i) => { palette[m] = TM_CMP_EXTRA[i % TM_CMP_EXTRA.length]; });
-        const colorOf = m => TM_CMP_COLORS[m] || palette[m];
-        const defaults = ['WN3-C', 'WN2-C r2', 'ECMWF'].filter(m => data.models[m]);
-        names.forEach(m => { if (defaults.length < 2 && !defaults.includes(m)) defaults.push(m); });
-        let picks = new Set(box.dataset.all ? names : defaults);
-        const cmpOn = () => cmpBtn.getAttribute('aria-pressed') === 'true';
-        box.classList.toggle('tm-cmp', cmpOn());
-        // 「成員顯示」跟著頁面上方的模式選單走
-        const pageSel = box.closest('.view') && $('.model-select', box.closest('.view'));
-        const focusFromPage = () => {
-            const hit = pageSel && names.find(m => modelGroup(m) === modelGroup(pageSel.value));
-            if (!hit || sel.value === hit) return false;
-            sel.value = hit; return true;
-        };
-        focusFromPage();
-        const shown = () => names.filter(m => picks.has(m));      // 照模式原本的順序
-        const mkChip = (label, onclick) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'tm-chip';
-            b.innerHTML = '<i></i>';
-            b.append(label);
-            b.onclick = () => { onclick(); syncChips(); showInit(); draw(false); };
-            chipBox.appendChild(b);
-            return b;
-        };
-        // 「全部」：還沒全選就全選，已全選就回到預設的幾個
-        const allChip = mkChip('', () => { picks = new Set(picks.size === names.length ? defaults : names); });
-        allChip.classList.add('tm-chip-all');
-        allChip.lastChild.replaceWith(Object.assign(document.createElement('span'), {textContent: t('tmap.all') || 'All'}));
-        allChip.lastChild.dataset.i18n = 'tmap.all';
-        const chips = names.map(m => [m, mkChip(m, () => {
-            if (!picks.has(m)) picks.add(m);
-            else if (picks.size > 1) picks.delete(m);             // 至少留一個
-        })]);
-        function syncChips() {
-            chips.forEach(([m, b]) => {
-                const on = picks.has(m);
-                b.setAttribute('aria-pressed', on);
-                b.style.setProperty('--c', on ? colorOf(m) : '');
-            });
-            allChip.setAttribute('aria-pressed', picks.size === names.length);
-        }
-        syncChips();
-        const ptsTip = (m, d, p, det) => det
-            ? `${d.det_name || 'DET'} +${p[3]}h · ${d.det_init ? fmtAt(d.det_init, p[3]) : fmt(m, p[3])} · ${p[2] ?? '–'} kt`
-            : `${cmpOn() ? m + ' ' : ''}+${p[3]}h · ${fmt(m, p[3])} · ${p[2] ?? '–'} kt`;
-        // 平均或決定報：白邊＋色線＋24h 圓點；比較模式的決定報改虛線，與平均區分
-        function drawLine(m, d, raw, color, det, bounds) {
-            const pts = unwrap(raw), ll = pts.map(p => [p[0], p[1]]);
-            const dash = det && cmpOn() ? '6 5' : null;
-            // 線細一點、白邊淡一點：與靜態圖一致，經過臺灣時陸地輪廓仍看得到
-            L.polyline(ll, {color: '#fff', weight: det ? 4.4 : 4.6, opacity: .6, dashArray: dash}).addTo(layer);
-            L.polyline(ll, {color, weight: det ? 2.6 : 2.8, opacity: .9, dashArray: dash})
-                .bindTooltip(det ? (d.det_name || 'Deterministic') : `${m} ${t('tmap.mean')}`, {sticky: true}).addTo(layer);
-            pts.filter(p => p[3] % 24 === 0).forEach(p =>
-                L.circleMarker([p[0], p[1]], {radius: det ? 3.8 : 4, color, weight: 1.6, fillColor: '#fff', fillOpacity: 1})
-                    .bindTooltip(ptsTip(m, d, p, det)).addTo(layer));
-            ll.forEach(p => bounds.push(p));
-        }
-        // 某成員在第 h 小時的位置（線性內插）；超出該成員的預報長度回 null
-        let upto = () => null;
-        const posAt = (pts, h) => {
-            for (let k = 0; k < pts.length - 1; k++) {
-                const a = pts[k], b = pts[k + 1];
-                if (a[3] <= h && h <= b[3]) {
-                    const f = b[3] === a[3] ? 0 : (h - a[3]) / (b[3] - a[3]);
-                    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] != null && b[2] != null ? a[2] + (b[2] - a[2]) * f : (a[2] ?? b[2]), h];
-                }
-            }
-            return pts.length && pts[0][3] === h ? pts[0] : null;
-        };
-        const clip = pts => {
-            const h = upto();
-            if (h == null) return pts;
-            const kept = pts.filter(p => p[3] <= h), tail = posAt(pts, h);
-            if (tail && (!kept.length || kept[kept.length - 1][3] < h)) kept.push(tail);
-            return kept;
-        };
-        // 只有第一次載入時縮放到路徑範圍；之後切模式／期數都保留使用者目前的畫面，方便對照
-        function draw(fit) {
-            layer.clearLayers();
-            const cmp = cmpOn(), list = (cmp ? shown() : [sel.value]).filter(has), bounds = [];
-            const h = upto();
-            // 選了某期而模式還沒出報：地圖上方標示
-            const miss = run ? (cmp ? shown() : [sel.value]).filter(m => !has(m)) : [];
-            msg.hidden = !miss.length;
-            msg.textContent = miss.length ? `${miss.join('、')} ${fmtAt(run, 0)} ${t('tmap.na')}` : '';
-            // 那一刻 67% 成員所在的範圍：每個有顯示的模式各畫一個圓，以平均位置為圓心、涵蓋 67% 成員的半徑
-            if (h != null && showM.checked) list.forEach(fm => {
-                const fd = cur.models[fm];
-                const at = (fd.members || []).map(r => posAt(unwrap(r), h)).filter(Boolean);
-                if (at.length < 5) return;
-                const mp0 = (fd.mean || []).length ? posAt(unwrap(fd.mean), h) : null;
-                const c = mp0 || [at.reduce((s, p) => s + p[0], 0) / at.length, at.reduce((s, p) => s + p[1], 0) / at.length];
-                const ds = at.map(p => kmBetween(c[0], c[1], p[0], p[1])).sort((a, b) => a - b);
-                const r67 = ds[Math.min(ds.length - 1, Math.floor(ds.length * .67))];
-                L.circle([c[0], c[1]], {radius: r67 * 1000, color: cmp ? colorOf(fm) : '#5BB1FF', weight: 1, opacity: .7, fillOpacity: list.length > 3 ? .04 : .08})
-                    .bindTooltip(t('tmap.spread', {m: fm, km: Math.round(r67), h}), {sticky: true}).addTo(layer);
-            });
-            // 先畫所有成員（有勾選的模式都畫），再畫平均與決定報，粗線才不會被別的模式的成員蓋住
-            if (showM.checked) list.forEach(m => (cur.models[m].members || []).forEach((raw, i) => {
-                const pts = clip(unwrap(raw));
-                if (!pts.length) return;
-                if (h != null) {
-                    const q = pts[pts.length - 1];
-                    if (q[3] === h) L.circleMarker([q[0], q[1]], {radius: 3.2, color: '#fff', weight: .8, fillColor: cmp ? colorOf(m) : TM_COLORS[tmCat(q[2])], fillOpacity: .9})
-                        .bindTooltip(`${cmp ? m + ' ' : ''}#${i + 1} · +${h}h · ${q[2] != null ? Math.round(q[2]) : '–'} kt`).addTo(layer);
-                }
-                if (cmp) {
-                    // 模式一多成員線就淡一點，平均線才看得出來
-                    // 模式一多成員線就淡一點，平均線才看得出來
-                    L.polyline(pts.map(p => [p[0], p[1]]), {color: colorOf(m), weight: 1.1, opacity: list.length > 3 ? .2 : .35})
-                        .bindTooltip(`${m} #${i + 1}`, {sticky: true}).addTo(layer);
-                } else for (let k = 0; k < pts.length - 1; k++) {
-                    const a = pts[k], b = pts[k + 1];
-                    L.polyline([[a[0], a[1]], [b[0], b[1]]], {color: TM_COLORS[tmCat(a[2])], weight: 1.3, opacity: .7})
-                        .bindTooltip(`#${i + 1} · ${fmt(m, a[3])} · ${a[2] ?? '–'} kt`, {sticky: true}).addTo(layer);
-                }
-                pts.forEach(p => bounds.push([p[0], p[1]]));
-            }));
-            // 決定報（AIFS／ECMWF／AIGFS／GFS 才有）：單一模式時是琥珀色線，沒有時把開關藏起來
-            const hasDet = list.some(m => cur.models[m].det && cur.models[m].det.length > 1);
-            showD.closest('label').style.display = hasDet ? '' : 'none';
-            list.forEach(m => {
-                const d = cur.models[m];
-                if (showA.checked && (d.mean || []).length) {
-                    const full = unwrap(d.mean), mp = clip(full);
-                    if (mp.length > 1) drawLine(m, d, mp, cmp ? colorOf(m) : '#16324F', false, bounds);
-                    // 選定時數之後的路徑用虛線淡淡畫出來，整條預報還是看得到
-                    if (h != null && mp.length) {
-                        const rest = [[mp[mp.length - 1][0], mp[mp.length - 1][1]], ...full.filter(p => p[3] > h).map(p => [p[0], p[1]])];
-                        if (rest.length > 1) {
-                            L.polyline(rest, {color: cmp ? colorOf(m) : '#16324F', weight: 1.6, opacity: .5, dashArray: '3 6', interactive: false}).addTo(layer);
-                            rest.forEach(p => bounds.push(p));
-                        }
-                    }
-                    const q = h != null && mp.length ? mp[mp.length - 1] : null;
-                    if (q && q[3] === h) L.circleMarker([q[0], q[1]], {radius: 7, color: '#fff', weight: 2, fillColor: cmp ? colorOf(m) : '#16324F', fillOpacity: 1})
-                        .bindTooltip(`${m} ${t('tmap.mean')} · +${h}h · ${fmt(m, h)} · ${q[2] != null ? Math.round(q[2]) : '–'} kt`).addTo(layer);
-                }
-                if (showD.checked && d.det && d.det.length > 1) {
-                    const dp = clip(unwrap(d.det));
-                    if (dp.length > 1) drawLine(m, d, dp, cmp ? colorOf(m) : '#B45309', true, bounds);
-                }
-            });
-            // 與靜態圖一致：轉溫帶後跑到高緯的成員不算進範圍（AIGFS／GFS 會一路追到極區）
-            const cap = Math.max(45, Math.min(...bounds.map(p => p[0])) + 10);
-            const fb = bounds.filter(p => p[0] <= cap);
-            if (fit && fb.length) map.fitBounds(fb, {padding: [20, 20]});
-        }
-        // 選單旁顯示該模式的起報時間（各模式不一定同一期）
-        const initVal = box.querySelector('.tm-init-val');
-        const initOf = m => {
-            if (run) return has(m) ? fmtAt(run, 0) : t('tmap.na');
-            const init = data.inits[m] || data.init;
-            const md = data.models[m] || {};
-            // 決定報比系集新一期時一併標出，免得以為兩條線是同一期
-            return fmtAt(init, 0) + (md.det_init && md.det_init !== init
-                ? ` · ${md.det_name || 'DET'} ${fmtAt(md.det_init, 0)}` : '');
-        };
-        const showInit = () => {
-            initVal.textContent = run ? fmtAt(run, 0) : `${sel.value} ${initOf(sel.value)}`;
-        };
-        // 起報時間按鈕：「最新」＋各期；選了某期，還沒出報的模式按鈕變灰、按不下去
-        const msg = Object.assign(document.createElement('div'), {className: 'tm-msg', hidden: true});
-        el.appendChild(msg);
-        const runBox = box.querySelector('.tm-runs');
-        const runCache = {};
-        const loadRun = iso => runCache[iso] || (runCache[iso] = fetch(
-            box.dataset.src.replace(/\.json$/, `_${iso.slice(0, 13).replace(/[-T]/g, '')}.json`)).then(r => r.json()));
-        function syncAvail() {
-            chips.forEach(([m, b]) => {
-                const na = !has(m);
-                b.classList.toggle('tm-na', na);
-                b.disabled = na;
-                b.title = na ? t('tmap.na') : '';
-            });
-            [...sel.options].forEach(o => { o.textContent = has(o.value) ? o.value : `${o.value}（${t('tmap.na')}）`; });
-        }
-        const runs = data.runs || [];
-        if (runs.length) {
-            [null, ...runs].forEach(iso => {
-                const b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'run-btn' + (iso ? '' : ' active');
-                b.innerHTML = iso ? fmtAt(iso, 0) : `<span data-i18n="run.latest">${t('run.latest') || 'Latest'}</span>`;
-                b.onclick = async () => {
-                    if (b.classList.contains('active')) return;
-                    try { cur = iso ? await loadRun(iso) : data; }
-                    catch (e) { console.log('[trackmap]', e); return; }
-                    run = iso;
-                    runBox.querySelectorAll('.run-btn').forEach(x => x.classList.toggle('active', x === b));
-                    syncAvail(); showInit(); syncHour(); draw(false);
-                };
-                runBox.appendChild(b);
-            });
-        } else runBox.remove();
-        // 時間軸：取消「完整路徑」後，拉桿選某個時數，只畫到那裡並標出各成員那一刻的位置
-        const hourIn = box.querySelector('.tm-hour'), hourVal = box.querySelector('.tm-hour-val');
-        const fullBox = box.querySelector('.tm-full'), playBtn = box.querySelector('.tm-play');
-        let playT = 0;
-        const maxLead = () => Math.min(240, Math.max(24, ...Object.values(cur.models).flatMap(d =>
-            [...(d.members || []), d.mean || [], d.det || []]).map(p => p.length ? p[p.length - 1][3] : 0)));
-        const syncHour = () => {
-            const mx = maxLead();
-            hourIn.max = mx; if (+hourIn.value > mx) hourIn.value = mx;
-            hourIn.classList.toggle('idle', fullBox.checked);
-            const m = sel.value;
-            hourVal.textContent = fullBox.checked ? t('tmap.full') : `+${hourIn.value} h · ${fmt(m, +hourIn.value)}`;
-            drawTicks(mx);
-        };
-        // 時數標籤：往左移的比例跟位置相同（0% 靠左、100% 靠右），跟拉桿圓鈕的走法一致；放不下就拉大間隔
-        const tk = box.querySelector('.tm-ticks');
-        const drawTicks = mx => {
-            const w = parseFloat(getComputedStyle(tk).fontSize) * 2.4, room = tk.clientWidth - w;   // w：「+144」的寬度
-            if (room <= 0) return;                                                                 // 還沒顯示，等 ResizeObserver
-            const step = [24, 48, 72, 96].find(s => (s > 24 || mx <= 144) && room * s / mx >= w + 5) || 120;
-            if (tk.dataset.key === `${mx}/${step}`) return;
-            tk.dataset.key = `${mx}/${step}`;
-            let html = '';
-            for (let v = 0; v <= mx; v += step) { const p = (v / mx * 100).toFixed(2); html += `<span style="left:${p}%;transform:translateX(-${p}%)">${v ? '+' + v : '0'}</span>`; }
-            tk.innerHTML = html;
-        };
-        if ('ResizeObserver' in window) new ResizeObserver(() => drawTicks(+hourIn.max)).observe(tk);
-        upto = () => fullBox.checked ? null : +hourIn.value;
-        const stopPlay = () => { clearInterval(playT); playT = 0; playBtn.classList.remove('playing'); };
-        fullBox.onchange = () => { if (fullBox.checked) stopPlay(); syncHour(); draw(false); };
-        hourIn.oninput = () => { fullBox.checked = false; syncHour(); draw(false); };   // 一拉就離開完整路徑模式
-        box.querySelectorAll('.tm-step').forEach(b => b.onclick = () => {
-            stopPlay(); fullBox.checked = false;
-            const mx = maxLead(), v = +hourIn.value + (+b.dataset.step);
-            hourIn.value = Math.max(0, Math.min(mx, v));
-            syncHour(); draw(false);
+        const [L, m] = await Promise.all([loadLeaflet(), mapModule('bigmap.js')]);
+        box.querySelector('.bm-say').removeAttribute('data-i18n');
+        await m.init(box, L, {
+            view, group: modelGroup, model: sel && sel.value,
+            // 在地圖上換模式，下面各張圖也換成同一個模式
+            onPick: name => { const o = sel && [...sel.options].find(x => modelGroup(x.value) === modelGroup(name)); if (o) pickModel(view, o.value); },
         });
-        playBtn.onclick = () => {
-            if (playT) { stopPlay(); return; }
-            fullBox.checked = false; syncHour();
-            playBtn.classList.add('playing');
-            playT = setInterval(() => {
-                const mx = maxLead(), v = +hourIn.value + 6;
-                hourIn.value = v > mx ? 0 : v;
-                syncHour(); draw(false);
-            }, 650);
-        };
-        syncHour();
-        showInit();
-        sel.onchange = () => { showInit(); syncHour(); draw(false); };
-        if (pageSel) pageSel.addEventListener('change', () => { if (focusFromPage()) { showInit(); syncHour(); draw(false); } });
-        // 地圖卡片的高度跟著旁邊的颱風卡片變（換語言、視窗縮放）：容器大小變了要請 Leaflet 重算
-        if ('ResizeObserver' in window) new ResizeObserver(() => map.invalidateSize()).observe(el);
-        cmpBtn.onclick = () => {
-            cmpBtn.setAttribute('aria-pressed', !cmpOn());
-            box.classList.toggle('tm-cmp', cmpOn());
-            showInit(); draw(false);
-        };
-        showM.onchange = () => draw(false);
-        showA.onchange = () => draw(false);
-        showD.onchange = () => draw(false);
-        draw(true);
     } catch (e) {
-        el.textContent = t('tmap.fail');
-        console.log('[trackmap]', e);
+        const say = box.querySelector('.bm-say');
+        say.dataset.i18n = 'tmap.fail'; say.textContent = t('tmap.fail');
+        console.warn('[bigmap]', e);
     }
 }
-// ── 我的位置：用系集成員算某地點的風險（全部在瀏覽器裡算，不送出位置） ──
-const MINE_R = 110;   // km，與侵襲機率圖的 1° 規則一致
+
 function kmBetween(a1, o1, a2, o2) {
     const r = Math.PI / 180, dl = ((o2 - o1 + 540) % 360 - 180) * r;
     const p1 = a1 * r, p2 = a2 * r;
@@ -7277,9 +6794,9 @@ async function initMine(box) {
 $$('.mine').forEach(initMine);
 
 const tmIO = ('IntersectionObserver' in window) ? new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting) { tmIO.unobserve(e.target); initTrackMap(e.target); }
+    if (e.isIntersecting) { tmIO.unobserve(e.target); initBigMap(e.target); }
 }), {rootMargin: '200px'}) : null;
-document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : initTrackMap(b));
+document.querySelectorAll('.bigmap').forEach(b => tmIO ? tmIO.observe(b) : initBigMap(b));
 
 // ── 颱風歷史存檔：點颱風卡片 → 載入 archive/{tid}.json 畫路徑、載入成績單片段 ──
 (() => {
@@ -7294,7 +6811,7 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
     const scoreEl = box.querySelector('.arch-score');
     const trendEl = box.querySelector('.arch-trend');
     const showdownEl = box.querySelector('.arch-showdown');
-    const OLD = [126, 196, 232], NEW = [59, 47, 143];          // 舊期淺藍 → 新期深紫，同趨勢圖
+    const OLD = [62, 78, 96], NEW = [150, 205, 255];          // 黑底：舊期暗、新期亮
     const PICK = '#E8963A';
     const PREFER = ['WN3-C', 'ECMWF-ENS', 'WN2-C r2', 'AIFS-ENS', 'GENC'];
     const pad = n => String(n).padStart(2, '0');
@@ -7308,7 +6825,7 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
         let lon = p[2];
         if (prev != null) { while (lon - prev > 180) lon -= 360; while (lon - prev < -180) lon += 360; }
         prev = lon; return [p[1], lon, p]; }); };
-    let L = null, map = null, layer = null, tiles = null, data = null, inits = [];
+    let L = null, map = null, layer = null, data = null, inits = [];
     const i18nIn = el => el.querySelectorAll('[data-i18n]').forEach(x => {
         const txt = t(x.dataset.i18n, i18nParams(x)); if (txt) x.innerHTML = txt; });
 
@@ -7402,10 +6919,8 @@ document.querySelectorAll('.track-map').forEach(b => tmIO ? tmIO.observe(b) : in
             if (openId !== tid) return;
             L = lib; data = d;
             if (!map) {
-                map = L.map(mapEl, {preferCanvas: true}).setView([20, 130], 4);
-                tiles = tmTiles(L).addTo(map);
-                new MutationObserver(() => { map.removeLayer(tiles); tiles = tmTiles(L).addTo(map); })
-                    .observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+                map = L.map(mapEl, {preferCanvas: true, maxZoom: 9, scrollWheelZoom: false}).setView([20, 130], 4);
+                mapModule('coast.js').then(m => m.coastGrid(L).addTo(map)).catch(e => console.warn('[coast]', e));
                 layer = L.layerGroup().addTo(map);
             }
             const models = Object.keys(data.fcst);
@@ -8601,7 +8116,7 @@ const Globe = (function () {
                 const p = reduced() ? 0 : clamp01(scrollY / Math.max(1, docH));
                 T.x = .5 * hw; T.y = .08 * hv; T.z = -1.3;
                 T.extra += .3 * p;
-                T.op = !dark || route === '3d' ? 0 : route.startsWith('storm/') ? .14 : .22;   // 3D Beta 頁自己有 3D 畫面，地球停下來
+                T.op = 0;            // 其他頁面是純底色，地球停下來
             }
             return T;
         }

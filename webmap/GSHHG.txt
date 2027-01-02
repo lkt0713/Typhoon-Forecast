@@ -1,0 +1,9 @@
+Coastline data (coast-a.json, coast-b.json, coast-c.json)
+
+Derived from GSHHG, A Global Self-consistent, Hierarchical, High-resolution Geography Database,
+by Paul Wessel (SOEST, University of Hawai'i) and Walter H. F. Smith (NOAA),
+high-resolution set, as packaged in basemap-data-hires 2.0.0.
+Licensed under the GNU Lesser General Public License, version 3 or later: https://www.gnu.org/licenses/lgpl-3.0.html
+
+Changes: clipped to the western Pacific, simplified at three levels of detail, cut into grid cells,
+lakes removed from the land areas, and written as JSON.
