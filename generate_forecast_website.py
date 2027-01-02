@@ -7,7 +7,7 @@ import pandas as pd  # type: ignore
 from datetime import datetime, timedelta, timezone
 
 # 網站版號，顯示在頁首語言切換鈕右邊。改版時只動這裡 —— HTML 由 f-string 取值。
-SITE_VERSION = "7.6.1"
+SITE_VERSION = "7.6.2"
 
 # 與 forecast.py 的 COLOR_MAP 同一組色票（灰→藍→綠→琥珀→橘→紅→紫），
 # 網頁上的字卡顏色才會跟地圖上的點對得起來。改色時兩邊要一起改。
@@ -2123,6 +2123,14 @@ CAVEAT_INTENSITY = "Read the intensities here as a trend, not as a forecast of p
 # 新版本加在最前面；第一筆的版本號必須等於 SITE_VERSION（tests/test_site.py 會檢查）。
 # 每點是 (中文, English)，寫給使用者看：說「看得到什麼」，不寫檔名與程式細節。
 CHANGELOG = [
+    ('7.6.2', '2027-01-02', [
+        ('互動地圖的時間標籤在手機上不再重疊，位置也對準拉桿',
+         'Time labels under the interactive map no longer overlap on phones, and now line up with the slider'),
+        ('互動地圖切換起報時間後，拉桿的長度和時間會跟著更新',
+         'Switching to another forecast run on the interactive map now updates the slider length and time'),
+        ('3D 系集路徑：只剩少數成員時不再畫離散度，線不會在最後掉到 0',
+         '3D ensemble tracks: the spread line now stops when only a few members are left, instead of dropping to 0'),
+    ]),
     ('7.6.1', '2026-12-29', [
         ('GEFS 的生成訊號不再把冬季的溫帶氣旋算成熱帶風暴：中心是冷心的低壓仍畫在圖上，但不列入百分比',
          'The GEFS genesis signal no longer counts winter extratropical cyclones: lows with a cold core are still drawn on the map but left out of the percentage'),
@@ -4927,9 +4935,7 @@ html[lang^="zh"] .i-en { display: none; }
 .tm-slider { flex: 1 1 160px; min-width: 120px; display: flex; flex-direction: column; gap: 3px; padding-top: 9px; }
 .tm-time .tm-slider .tm-hour { flex: none; min-width: 0; width: 100%; margin: 0; }
 .tm-ticks { position: relative; height: 15px; font-size: .72em; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.tm-ticks span { position: absolute; top: 0; transform: translateX(-50%); }
-.tm-ticks span:first-child { transform: none; }
-.tm-ticks span:last-child { transform: translateX(-100%); }
+.tm-ticks span { position: absolute; top: 0; }
 .storm-map .tm-time .tm-hour-val { min-width: 9.5em; text-align: right; padding-top: 7px; font-weight: 600; color: var(--text); }
 .tm-opts { margin-top: 6px; font-size: .9em; }
 .tm-opts > summary { cursor: pointer; color: var(--text-2); font-weight: 600; padding: 8px 4px; border-radius: var(--r-sm); }
@@ -7119,7 +7125,7 @@ async function initTrackMap(box) {
                     catch (e) { console.log('[trackmap]', e); return; }
                     run = iso;
                     runBox.querySelectorAll('.run-btn').forEach(x => x.classList.toggle('active', x === b));
-                    syncAvail(); showInit(); draw(false);
+                    syncAvail(); showInit(); syncHour(); draw(false);
                 };
                 runBox.appendChild(b);
             });
@@ -7136,15 +7142,21 @@ async function initTrackMap(box) {
             hourIn.classList.toggle('idle', fullBox.checked);
             const m = sel.value;
             hourVal.textContent = fullBox.checked ? t('tmap.full') : `+${hourIn.value} h · ${fmt(m, +hourIn.value)}`;
-            const tk = box.querySelector('.tm-ticks');
-            if (tk && tk.dataset.max !== String(mx)) {
-                tk.dataset.max = mx;
-                const step = mx > 144 ? 48 : 24;
-                let html = '';
-                for (let v = 0; v <= mx; v += step) html += `<span style="left:${(v / mx * 100).toFixed(2)}%">${v ? '+' + v : '0'}</span>`;
-                tk.innerHTML = html;
-            }
+            drawTicks(mx);
         };
+        // 時數標籤：往左移的比例跟位置相同（0% 靠左、100% 靠右），跟拉桿圓鈕的走法一致；放不下就拉大間隔
+        const tk = box.querySelector('.tm-ticks');
+        const drawTicks = mx => {
+            const w = parseFloat(getComputedStyle(tk).fontSize) * 2.4, room = tk.clientWidth - w;   // w：「+144」的寬度
+            if (room <= 0) return;                                                                 // 還沒顯示，等 ResizeObserver
+            const step = [24, 48, 72, 96].find(s => (s > 24 || mx <= 144) && room * s / mx >= w + 5) || 120;
+            if (tk.dataset.key === `${mx}/${step}`) return;
+            tk.dataset.key = `${mx}/${step}`;
+            let html = '';
+            for (let v = 0; v <= mx; v += step) { const p = (v / mx * 100).toFixed(2); html += `<span style="left:${p}%;transform:translateX(-${p}%)">${v ? '+' + v : '0'}</span>`; }
+            tk.innerHTML = html;
+        };
+        if ('ResizeObserver' in window) new ResizeObserver(() => drawTicks(+hourIn.max)).observe(tk);
         upto = () => fullBox.checked ? null : +hourIn.value;
         const stopPlay = () => { clearInterval(playT); playT = 0; playBtn.classList.remove('playing'); };
         fullBox.onchange = () => { if (fullBox.checked) stopPlay(); syncHour(); draw(false); };
