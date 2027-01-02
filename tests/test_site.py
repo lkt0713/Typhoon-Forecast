@@ -327,6 +327,22 @@ def check_3d(html: str, docs: str) -> list[str]:
             r = subprocess.run(['node', *args], input=code, capture_output=True, text=True, cwd=g.WEB3D_DIR)
             if r.returncode:
                 bad.append(f'3D 程式檢查失敗：{r.stderr.strip()[-300:]}')
+    # 系集路徑：10 個成員裡只有 1 個撐到最後，離散度要停在剩 3 個的時候，不能變成 0
+    if shutil.which('node'):
+        code = open(os.path.join(g.WEB3D_DIR, 'tracks.js'), encoding='utf-8').read()
+        stub = ("const any = () => new Proxy(function () {}, {get: (o, k) => k === Symbol.toPrimitive ? () => 0 : any(), "
+                "set: () => true, construct: any, apply: any}); const THREE = any();")      # 不需要真的畫圖
+        js = code.replace("import * as THREE from 'three';", stub) + """
+const ends = [48, 48, 48, 48, 48, 48, 48, 72, 72, 120];
+const rows = ends.map((end, i) => ({e: 'ECMWF-ENS', t: Array.from({length: end / 6 + 1}, (_, k) => [k * 6, 15 + k * .2 + i * .1, 130 - k * .3, 50])}));
+const c = new Proxy({}, {get: (o, k) => k === 'X' || k === 'Z' ? v => v : any()});
+const v = await create(c, {rows, box: [100, 180, 0, 50], hours: 240, obs: [], name: 'T', init: '2026-10-29T00Z', inits: []});
+const s = v.state().spread[0], got = s.map((x, i) => x == null ? -1 : i * 6).filter(x => x >= 0);
+if (got.at(-1) !== 72 || s.slice(0, 13).some(x => !(x > 0))) throw new Error('spread ends at ' + got.at(-1) + ' h: ' + s.slice(0, 21));
+"""
+        r = subprocess.run(['node', '--input-type=module'], input=js, capture_output=True, text=True)
+        if r.returncode:
+            bad.append(f'系集離散度不對：{r.stderr.strip()[:400]}')
     # 範例檔拆開、重新壓縮後要完全相同
     blob = open(os.path.join(g.WEB3D_DIR, 'infa.bin'), 'rb').read()
     head, steps = view3d.unpack_wind(blob)
