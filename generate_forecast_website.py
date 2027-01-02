@@ -1921,14 +1921,13 @@ def _site_url() -> str:
     return url if url.endswith('/') else url + '/'
 
 
-def _font(size: int, bold: bool = True, zh: bool = False):
-    """zh=True 用 repo 自帶的 Noto Sans TC（英數與中文都有）；檔案不在就退回 DejaVu Sans。"""
+def _font(size: int, bold: bool = True):
+    """分享卡片用的字型，跟圖表同一套昭源圓體；檔案不在就退回 DejaVu Sans。"""
     from PIL import ImageFont  # type: ignore
-    tc = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts', f'NotoSansTC-{"Bold" if bold else "Regular"}.ttf')
-    if zh and os.path.exists(tc):
-        return ImageFont.truetype(tc, size)
-    from matplotlib import font_manager  # type: ignore
-    path = font_manager.findfont(font_manager.FontProperties(family='DejaVu Sans', weight='bold' if bold else 'normal'))
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts', f'ChironGoRoundTC-{"Bold" if bold else "Regular"}.ttf')
+    if not os.path.exists(path):
+        from matplotlib import font_manager  # type: ignore
+        path = font_manager.findfont(font_manager.FontProperties(family='DejaVu Sans', weight='bold' if bold else 'normal'))
     return ImageFont.truetype(path, size)
 
 
@@ -2145,6 +2144,8 @@ CHANGELOG = [
          'High-resolution coastlines, so small islands and lagoons are clear'),
         ('強度分級不管中英文都用英文（Category 1–5）',
          'Intensity categories are in English (Category 1–5) in both languages'),
+        ('圖表裡的字換成圓滑的昭源圓體，歷史頁的圖也一起重畫',
+         'Chart text now uses Chiron GoRound TC, a rounded typeface. The charts in the Archive were redrawn too'),
     ]),
     ('7.6.3', '2027-01-02', [
         ('修正全球都沒有颱風時，GEFS 從生成潛勢頁消失的問題',
@@ -2495,9 +2496,9 @@ def _write_share_image(docs_dir: str, lead: dict | None, updated: str, genesis_p
         d.text((44, 210 + size + 22), sub, font=_font(30, bold=False), fill='white')
         d.rounded_rectangle([44, 210 + size + 76, 44 + 150, 210 + size + 84], 4, fill=lead['color'])
     else:
-        d.text((44, 200), '生成潛勢', font=_font(68, zh=True), fill='white')
+        d.text((44, 200), '生成潛勢', font=_font(68), fill='white')
         d.text((44, 292), 'Genesis Outlook', font=_font(32), fill='#c9dbea')
-    d.text((44, H - 92), '更新 Updated', font=_font(22, bold=False, zh=True), fill='#8fa6ba')
+    d.text((44, H - 92), '更新 Updated', font=_font(22, bold=False), fill='#8fa6ba')
     d.text((44, H - 56), updated, font=_font(26), fill='white')
     card.save(os.path.join(docs_dir, SHARE_IMAGE), optimize=True)
     return True

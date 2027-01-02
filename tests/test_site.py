@@ -431,7 +431,9 @@ def check_design(html: str) -> list[str]:
 
 
 def check_fonts() -> list[str]:
-    """圖裡用到的中文字，自帶的字型都要有，否則會畫成空心方塊。字型只收常用字，新增文字時由這裡把關。"""
+    """圖裡用到的中文字，自帶的字型都要有，否則會畫成空心方塊。字型只收常用字，新增文字時由這裡把關。
+    英數與符號也要是同一套字，不然圖上會混進 matplotlib 內建的 DejaVu Sans。"""
+    from matplotlib import font_manager
     from matplotlib.ft2font import FT2Font
     src = open(os.path.join(ROOT, 'forecast.py'), encoding='utf-8').read()
     # 只看畫圖的程式碼裡的字串：註解、docstring 與 print 的內容不會畫進圖裡
@@ -442,9 +444,12 @@ def check_fonts() -> list[str]:
     for n in ast.walk(tree):
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip:
             text |= set(n.value)
-    text = {c for c in text if ord(c) >= 0x2E80}
+    text = {c for c in text if ord(c) > 0x20}
     problems = []
-    for fn in ('NotoSansTC-Regular.ttf', 'NotoSansTC-Bold.ttf'):
+    for weight, fn in (('normal', 'ChironGoRoundTC-Regular.ttf'), ('bold', 'ChironGoRoundTC-Bold.ttf')):
+        used = os.path.basename(font_manager.findfont(font_manager.FontProperties(weight=weight)))
+        if used != fn:
+            problems.append(f'圖表的{weight}字用到 {used}，應該是 {fn}')
         have = set(FT2Font(os.path.join(ROOT, 'fonts', fn)).get_charmap())
         miss = sorted(c for c in text if ord(c) not in have)
         if miss:
