@@ -391,19 +391,17 @@ def check_archive_trends(docs: str) -> list[str]:
 
 
 def check_map_assets(docs: str) -> list[str]:
-    """大地圖：程式、三種精細度的海岸線與字型都要在 docs/map/，模組互相引用時帶同一個版本號，語法也要對。"""
+    """大地圖：程式、三種精細度的海岸線都要在 docs/map/，模組互相引用時帶同一個版本號，語法也要對。"""
     bad = []
     os.makedirs(docs, exist_ok=True)
     url = g._write_map_assets(docs)
     ver = url.split('?v=')[-1]
-    for fn in ('bigmap.js', 'coast.js', 'coast-a.json', 'coast-b.json', 'coast-c.json', 'archivo.woff2'):
+    for fn in ('bigmap.js', 'coast.js', 'coast-a.json', 'coast-b.json', 'coast-c.json'):
         if not os.path.exists(os.path.join(docs, 'map', fn)):
             bad.append(f'docs/map/ 缺 {fn}')
     js = open(os.path.join(docs, 'map', 'bigmap.js'), encoding='utf-8').read()
     if f"from './coast.js?v={ver}'" not in js:
         bad.append('bigmap.js 引用 coast.js 時沒有帶版本號')
-    if 'map/archivo.woff2' not in g._CSS:
-        bad.append('樣式沒有載入自帶的字型')
     for fn in ('bigmap.js', 'coast.js') if shutil.which('node') else ():
         r = subprocess.run(['node', '--check', '--input-type=module'], capture_output=True, text=True,
                            input=open(os.path.join(docs, 'map', fn), encoding='utf-8').read())
@@ -419,7 +417,7 @@ def check_design(html: str) -> list[str]:
     for v in sorted({v.strip() for v in re.findall(r'border-radius: *([^;}]+)', css)}):
         if not re.fullmatch(r'(?:(?:var\(--(?:r-(?:xl|lg|md|sm|xs)|radius)\)|calc\(var\(--r-xl\) - \d+px\)|999px|50%|0|inherit)(?: !important)? ?)+', v):
             bad.append(f'圓角 {v} 不在共用的五級裡（用 --r-xl／lg／md／sm／xs）')
-    odd = {w for w in re.findall(r'font-weight: *(\d+)', re.sub(r'@font-face[^}]*}', '', css))} - {'400', '500', '600', '700', '800'}
+    odd = {w for w in re.findall(r'font-weight: *(\d+)', css)} - {'400', '500', '600', '700', '800'}
     if odd:
         bad.append(f'字重 {sorted(odd)} 不在 400／500／600／700／800 裡')
     head = re.search(r'<header id="site-header">.*?</header>', html, re.S).group(0)

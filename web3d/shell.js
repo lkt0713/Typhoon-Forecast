@@ -17,7 +17,7 @@ canvas:active{cursor:grabbing}
 .top{position:absolute;left:28px;top:24px;max-width:430px;pointer-events:none}
 .top::before{content:"";position:absolute;inset:-60px -90px -40px -60px;background:radial-gradient(closest-side,rgba(0,0,0,.82) 45%,transparent);z-index:-1}
 .top .seg{pointer-events:auto;margin-top:16px}
-.top h2{font-family:Archivo,'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:36px;line-height:1.1;font-weight:700;letter-spacing:-.01em;text-shadow:0 0 18px var(--ground)}
+.top h2{font-family:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei',sans-serif;margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:36px;line-height:1.1;font-weight:700;letter-spacing:-.01em;text-shadow:0 0 18px var(--ground)}
 .beta{font-size:13px;line-height:1;font-weight:600;letter-spacing:0;padding:5px 9px;background:var(--sky);color:#000;text-shadow:none}
 .top p{margin:10px 0 0;color:#b4b4b4;max-width:36ch;text-shadow:0 0 6px var(--ground),0 0 14px var(--ground)}
 .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);padding:3px}

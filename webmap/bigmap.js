@@ -10,7 +10,7 @@ const CITY = [['tp', 25.04, 121.56, '臺北', 'Taipei'], ['ty', 35.68, 139.69, '
   ['tc', 24.15, 120.67, '臺中', 'Taichung'], ['hc', 22.00, 120.74, '恆春', 'Hengchun'], ['am', 28.38, 129.49, '奄美', 'Amami'], ['xm', 24.48, 118.09, '廈門', 'Xiamen'],
   ['dn', 16.05, 108.20, '峴港', 'Da Nang'], ['hn', 20.02, 110.35, '海口', 'Haikou'], ['sk', 43.06, 141.35, '札幌', 'Sapporo'], ['os', 34.69, 135.50, '大阪', 'Osaka'], ['ya', 9.51, 138.13, '雅浦', 'Yap'], ['pl', 7.50, 134.62, '帛琉', 'Palau']];
 const T = {
-  zh: {all: '比較模式', models: '選擇模式', runs: '選擇起報時間', show: '地圖顯示', members: '成員', mean: '平均', det: '決定報', latest: '最新', play: '播放', pause: '暫停', zin: '放大', zout: '縮小', fit: '回到整條路徑',
+  zh: {all: '模式比較', models: '選擇模式', runs: '選擇起報時間', show: '地圖顯示', members: '成員', mean: '平均', det: '決定報', latest: '最新', play: '播放', pause: '暫停', zin: '放大', zout: '縮小', fit: '回到整條路徑',
     say: (a, n, m, lo, hi) => `還有 ${a}/${n} 個成員，風速中位數 ${m} kt，八成在 ${lo}–${hi}`, sayAll: (k, a, n, lo, hi) => `${k} 個模式還有 ${a}/${n} 個成員，風速中位數 ${lo === hi ? lo : lo + '–' + hi} kt`, sayNone: '這個時間已經沒有成員的資料',
     hint: '點地圖上任何地方，看有多少成員會經過。', clear: '清除', here: (a, b) => `${a}°N ${b}`,
     pct: (k, n) => `${n} 個成員裡有 <b>${k} 個</b>的中心會通過 1°（約 111 公里）以內。`, arr: (m, a, b, w) => `抵達時間的中位數是 <b>${m}</b>，中間一半落在 ${a} 到 ${b}；那時風速約 <b>${w} kt</b>。`, arr1: (m, w) => `抵達時間約 <b>${m}</b>，那時風速約 <b>${w} kt</b>。`,
@@ -25,7 +25,7 @@ const T = {
     zero: n => `None of the ${n} members bring the center within 1° (about 111 km).`, allm: s => `${s}: members within 1°`, allp: 'Share of members whose center passes within 1° (about 111 km)', slider: 'Forecast time', valuetext: (h, t, s) => `${h} hours ahead, ${t}. ${s}`, map: 'Interactive track map, arrow keys pan',
     credit: {tw: 'Times are Taiwan time, runs are UTC. Coastline: GSHHG', utc: 'All times are UTC. Coastline: GSHHG'}, fail: 'The forecast data did not load. Reload the page.', arrive: 'Arrival', na: 'This model has no forecast in this run'}
 };
-const PI = Math.PI, H1 = 36e5, FONT = 'Archivo,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+const PI = Math.PI, H1 = 36e5, FONT = '"Chiron GoRound TC","PingFang TC","Microsoft JhengHei",sans-serif';
 const catI = k => { let i = 0; for (let j = 1; j < 7; j++) if (k >= CAT[j][1]) i = j; return i; }, colOf = k => CAT[catI(k)][2];
 const q = (a, p) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), i = (s.length - 1) * p, f = Math.floor(i); return s[f] + (s[Math.min(f + 1, s.length - 1)] - s[f]) * (i - f); };
 const z2 = n => String(n).padStart(2, '0'), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -127,7 +127,7 @@ export async function init(box, L, opt = {}) {
     if (st.members) for (const m of sel) { const p = posAt(m, t); if (!p) continue; const [x, y] = pt(p); if (x < -9 || y < -9 || x > W + 9 || y > H + 9) continue;
       const off = P && !m.hit; g.globalAlpha = off ? .5 : 1; g.beginPath(); g.arc(x, y, off ? 1.8 : cmp() ? 2.1 : 2.8, 0, 7); g.fillStyle = off ? '#777' : cmp() ? m.c : colOf(p[2]); g.fill(); if (!off && !cmp()) { g.strokeStyle = '#000'; g.lineWidth = .8; g.stroke(); } }
     g.globalAlpha = 1;
-    const busy = [...zones], free = r => !busy.some(b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]), DF = '600 12px Archivo,sans-serif', CF = `500 12px ${FONT}`; g.font = DF; g.textBaseline = 'middle'; g.textAlign = 'left';
+    const busy = [...zones], free = r => !busy.some(b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]), DF = `600 12px ${FONT}`, CF = `500 12px ${FONT}`; g.font = DF; g.textBaseline = 'middle'; g.textAlign = 'left';
     const text = (s, x, y, c) => { g.lineWidth = 3.5; g.strokeStyle = '#000'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); };
     if (P) { const [x, y] = pt([P.lat, P.lon]), c = CITY.find(k => k[0] === P.id), r = 256 / 360 * v.s + 2; g.font = CF; const w = c ? g.measureText(cname(c)).width + 9 : 0; g.font = DF; busy.push([x - r - (x - w - r < 2 ? 0 : w), y - 9, x + r + (x - w - r < 2 ? w : 0), y + 9]); }
     // 平均路徑每 24 小時一個點，只看一個模式時標日期
@@ -172,7 +172,7 @@ export async function init(box, L, opt = {}) {
     const g = c.getContext('2d'), x = X(st.t), cut = x * dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(layer.grid, 0, 0);
     for (const [a, w, o] of [[0, cut, 1], [cut, c.width, .58 * st.reveal]]) { g.save(); g.beginPath(); g.rect(a, 0, w, c.height); g.clip(); g.globalAlpha = o; g.drawImage(layer.ink, 0, 0); g.restore(); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 10); g.lineTo(x, PH - 18); g.stroke();
-    const s = `+${Math.round(st.t)} h`; g.font = '700 13px Archivo,sans-serif'; const w = g.measureText(s).width + 14, bx = Math.max(left0() - 10, Math.min(PW - w, x - w / 2)); g.fillStyle = '#fff'; g.fillRect(bx, 0, w, 19); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, bx + w / 2, 10);
+    const s = `+${Math.round(st.t)} h`; g.font = `700 13px ${FONT}`; const w = g.measureText(s).width + 14, bx = Math.max(left0() - 10, Math.min(PW - w, x - w / 2)); g.fillStyle = '#fff'; g.fillRect(bx, 0, w, 19); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, bx + w / 2, 10);
   }
 
   /* ── 文字與按鈕 ── */
@@ -196,7 +196,7 @@ export async function init(box, L, opt = {}) {
   const playBtn = () => { el.play.innerHTML = svg(st.play ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M3 1.5v13L14 8z'); el.play.setAttribute('aria-label', L10()[st.play ? 'pause' : 'play']); };
   function chrome() {
     const Tt = L10(); box.classList.toggle('cmp', cmp()); el.map.setAttribute('aria-label', Tt.map); el.plume.setAttribute('aria-label', Tt.slider); for (const k of ['models', 'runs', 'show']) el[k].setAttribute('aria-label', Tt[k]);
-    const btn = (n, on, txt) => `<button type="button" data-m="${esc(n)}" aria-pressed="${on}" style="--c:${n ? col(n) : ''}"${!n || data.names.includes(n) ? '' : ` disabled title="${Tt.na}"`}>${n ? '<i></i>' : ''}${esc(txt)}</button>`;
+    const btn = (n, on, txt) => `<button type="button" data-m="${esc(n)}" aria-pressed="${on}" style="--c:${n ? col(n) : ''}"${!n || data.names.includes(n) ? '' : ` disabled title="${Tt.na}"`}>${n ? '<i></i>' : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;vertical-align:-2px;margin-inline-end:6px"><path d="M12 3v18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>'}${esc(txt)}</button>`;
     el.models.innerHTML = (latest.names.length > 1 ? btn('', cmp(), Tt.all) : '') + latest.names.map(n => btn(n, cmp() ? st.picks.has(n) : n === st.model, nm(n))).join('');
     const own = cmp() ? latest.ref : latest.models[st.model]?.t0, same = latest.names.every(n => latest.models[n].t0 === latest.ref), runs = (latest.runs || []).filter(r => !((same || !cmp()) && Date.parse(r) === own));
     el.runs.innerHTML = `<button type="button" data-r="" aria-pressed="${!st.run}">${(same || !cmp()) && own ? runLabel(own) + ' ' : ''}${Tt.latest}</button>` + runs.map(r => `<button type="button" data-r="${r}" aria-pressed="${r === st.run}">${runLabel(Date.parse(r))}</button>`).join('');
@@ -249,16 +249,18 @@ export async function init(box, L, opt = {}) {
     pl.onkeydown = e => { const d = {ArrowRight: 6, ArrowUp: 6, ArrowLeft: -6, ArrowDown: -6, PageUp: 24, PageDown: -24}[e.key]; if (d || e.key === 'Home' || e.key === 'End') { e.preventDefault(); e.stopPropagation(); st.hand = true; stop(); setT(d ? st.t + d : e.key === 'Home' ? 0 : maxT); } };
     el.play.onclick = () => { st.hand = true; st.play = !st.play; playBtn(); if (!st.play) return; if (st.t >= maxT - .5) st.t = 0; let p = performance.now(); const f = now => { if (!st.play) return; if (!box.offsetParent) return stop(); st.t += (now - p) / 1000 * maxT / 9; p = now; if (st.t >= maxT) { st.t = maxT; stop(); } drawMap(); drawPlume(); readout(); if (st.play) requestAnimationFrame(f); }; requestAnimationFrame(f); };
     map.on('move zoom', () => drawMap()).on('click', e => { const p = e.containerPoint; let best = null, bd = 22; for (const [c, x, y] of cityShown) { const d = Math.hypot(x - p.x, y - p.y); if (d < bd) { bd = d; best = c; } } setPlace(best ? {id: best[0], lat: best[1], lon: best[2]} : {lat: e.latlng.lat, lon: e.latlng.lng}); });
-    // 滾輪照常捲頁面；按住 Ctrl／⌘（觸控板雙指縮放也會帶 Ctrl）才縮放地圖
-    el.map.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); map.setZoomAround(map.mouseEventToContainerPoint(e), map.getZoom() - Math.max(-60, Math.min(60, e.deltaY)) / 110, {animate: false}); }, {passive: false});
+    // 滑鼠滾輪直接縮放地圖（觸控板雙指縮放也一樣）
+    el.map.addEventListener('wheel', e => { e.preventDefault(); map.setZoomAround(map.mouseEventToContainerPoint(e), map.getZoom() - Math.max(-60, Math.min(60, e.deltaY)) / 110, {animate: false}); }, {passive: false});
     let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (!box.offsetParent) return; const w = W; placeBox(); sizeMap(); map.invalidateSize({animate: false, pan: false}); if (Math.abs(w - W) > 40) fit(); plumeStatic(); paint(); }, 60); }).observe(box);
     new MutationObserver(() => { chrome(); plumeStatic(); paint(); }).observe(root, {attributes: true, attributeFilter: ['lang', 'data-tz']});
+    // 網頁字型是分段下載的：畫布上的中文等那一段到了再重畫一次
+    document.fonts.addEventListener('loadingdone', () => { if (data) { plumeStatic(); paint(); } });
     onCoast(() => { baseKey = ''; paint(); });
     // 頁面下方的模式選單換了模式，地圖跟著換
     opt.view && opt.view.addEventListener('modelpick', e => { const n = latest.names.find(x => opt.group(x) === opt.group(e.detail)); if (n && !cmp() && n !== st.model && data.names.includes(n)) change({model: n}); });
   }
   try {
-    const fonts = Promise.all(['800 40px Archivo', '500 12px Archivo'].map(f => document.fonts.load(f))).catch(() => {});
+    const fonts = Promise.all([`800 40px ${FONT}`, `500 12px ${FONT}`].map(f => document.fonts.load(f))).catch(() => {});
     [latest] = await Promise.all([get(null), need('a'), Promise.race([fonts, new Promise(r => setTimeout(r, 1500))])]); data = latest; if (!data.names.length) throw Error('no members');
     st.model = (opt.model && data.names.find(n => opt.group(n) === opt.group(opt.model))) || data.names[0]; suggest(); chrome(); sizeMap();
     map = L.map(el.map, {zoomControl: false, attributionControl: false, zoomAnimation: false, fadeAnimation: false, zoomSnap: 0, zoomDelta: .75, scrollWheelZoom: false, minZoom: 2.5, maxZoom: 8.5, maxBounds: [[-30, 75], [70, 228]], maxBoundsViscosity: .8, doubleClickZoom: false}).setView([22, 140], 4);

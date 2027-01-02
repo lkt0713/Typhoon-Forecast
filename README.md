@@ -72,6 +72,7 @@
 | `ecmwf_steering.py` | 下載 AIFS-single 500 hPa、850 hPa 與地面氣壓場（高空圖） |
 | `view3d.py` | 「3D Beta」頁的即時資料：下載並壓縮三層風場、整理系集成員路徑、裁切雲頂高度，寫進 `docs/3d/` |
 | `web3d/` | 「3D Beta」頁的程式（three.js）與 In-Fa 範例資料，由網站產生器複製到 `docs/3d/` |
+| `webmap/` | 颱風頁最上面的大張互動地圖（Leaflet）與 GSHHG 高解析海岸線，由網站產生器複製到 `docs/map/` |
 | `fonts/` | 圖表用的昭源圓體 Chiron GoRound TC（SIL OFL 授權，只留常用字與符號） |
 | `ecmwf_shear.py` | 下載 AIFS-single 200／850 hPa 風場，沿路徑計算垂直風切 |
 

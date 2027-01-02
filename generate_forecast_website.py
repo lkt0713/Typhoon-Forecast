@@ -2041,7 +2041,7 @@ def _write_3d_assets(docs_dir: str) -> str:
 
 
 def _write_map_assets(docs_dir: str) -> str:
-    """颱風頁大地圖、三種精細度的海岸線（GSHHG）與字型（Archivo）。"""
+    """颱風頁大地圖與三種精細度的海岸線（GSHHG）。"""
     return _write_modules(WEBMAP_DIR, docs_dir, 'map', 'bigmap.js')
 
 
@@ -2144,8 +2144,10 @@ CHANGELOG = [
          'High-resolution coastlines, so small islands and lagoons are clear'),
         ('強度分級不管中英文都用英文（Category 1–5）',
          'Intensity categories are in English (Category 1–5) in both languages'),
-        ('圖表裡的字換成圓滑的昭源圓體，歷史頁的圖也一起重畫',
-         'Chart text now uses Chiron GoRound TC, a rounded typeface. The charts in the Archive were redrawn too'),
+        ('網頁和圖表的字都換成圓滑的昭源圓體，歷史頁的圖也一起重畫',
+         'The pages and the charts now use Chiron GoRound TC, a rounded typeface. The charts in the Archive were redrawn too'),
+        ('在大地圖上滾動滑鼠滾輪可以直接縮放；點開的圖片固定在畫面正中央',
+         'The mouse wheel now zooms the big map directly, and enlarged images open in the center of the screen'),
     ]),
     ('7.6.3', '2027-01-02', [
         ('修正全球都沒有颱風時，GEFS 從生成潛勢頁消失的問題',
@@ -3753,7 +3755,7 @@ def generate_forecast_html(storms: list[dict], output_path: str,
     {share_meta}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preload" href="map/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400..800&display=swap">
     <title>Pillar's Tropical Cyclone Forecast | {_esc(title_track_ids)}</title>
     <script>
     // 在第一次繪製前就決定主題（預設黑底，使用者切過就沿用上次的選擇），避免閃一下
@@ -3927,10 +3929,10 @@ _CSS = r"""
 
 /* ── Reset ─────────────────────────────────────────────────── */
 *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
-/* 字體：拉丁字用 Inter，中文落到思源黑體（Noto Sans TC）。
+/* 字體：中、英、數字都用昭源圓體（Chiron GoRound TC），跟圖表裡的字同一套。
    Google Fonts 載不到時退回系統字（蘋方／微軟正黑），版面不受影響。 */
 body {
-    font-family: 'Inter', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei',
+    font-family: 'Chiron GoRound TC', 'PingFang TC', 'Microsoft JhengHei',
                  system-ui, -apple-system, 'Segoe UI', sans-serif;
     font-optical-sizing: auto;
     text-rendering: optimizeLegibility;
@@ -4915,7 +4917,6 @@ details.sec-group > summary:focus-visible { outline: 2px solid var(--text); outl
    沒有圓角、陰影、漸層與模糊；颱風名字用很大的寬體字，顏色只留給資料（強度、模式）。
    淺色主題是同一套的反白；首頁主視覺與大地圖在兩種主題裡都是黑的。
    ═════════════════════════════════════════════════════════════════ */
-@font-face { font-family: Archivo; src: url(map/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 :root, [data-theme="light"] {
     --bg: #fff; --solid: #fff; --surface: #fff; --surface-2: #f2f2f2; --surface-3: #e2e2e2;
     --text: #000; --text-2: #474747; --text-3: #6a6a6a; --border: #cfcfcf; --box: #8a8a8a;
@@ -4926,7 +4927,7 @@ details.sec-group > summary:focus-visible { outline: 2px solid var(--text); outl
     /* --gut＝頁面左右留白：頁首、內文、大地圖、頁尾的左緣都落在同一條線 */
     --g0: 28px; --gut: var(--g0); --pad: 0px; --edge: 0px;
     --ic-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E");
-    --display: Archivo, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, -apple-system, sans-serif;
+    --display: 'Chiron GoRound TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, -apple-system, sans-serif;
 }
 [data-theme="dark"] {
     --bg: #000; --solid: #000; --surface: #000; --surface-2: #161616; --surface-3: #262626;
@@ -5339,6 +5340,9 @@ footer { border-top: 1px solid var(--border); margin: 0; padding: 32px 0 20px; p
 .footer-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
 .lightbox { background: #000; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .lightbox img { border-radius: 0; box-shadow: none; } .lightbox .lb-hint { border-radius: 0; background: #000; }
+/* 放大檢視一律以視窗正中央為準：後面的主題樣式不能改掉它的定位與排版 */
+.lightbox.open { position: fixed !important; inset: 0 !important; width: 100vw; height: 100vh; height: 100dvh; display: grid !important; place-items: center !important; padding: 20px !important; margin: 0 !important; transform: none !important; }
+.lightbox.open img { grid-area: 1 / 1; margin: auto !important; max-width: min(95vw, 100%) !important; max-height: calc(100dvh - 40px) !important; width: auto; height: auto; justify-self: center; align-self: center; }
 .lb-close { border-radius: 0; color: #000; background: #fff; border: 0; } .lb-close:hover { background: #b4b4b4; }
 .v3d { margin: 0; } .v3d-wait { border-radius: 0; background: #000; color: #b4b4b4; min-height: max(calc(100svh - var(--header-h)), 660px); }
 
@@ -5899,7 +5903,7 @@ const I18N = {
     'note.strike':      '各 0.1° 格點：預報期間內路徑曾通過其 1°（約 111 公里）以內的系集成員比例 &nbsp;·&nbsp; 不考慮強度',
     'panel.tmap':       '互動式路徑地圖',
     'run.latest':       '最新',
-    'note.tmap':        '線＝每個系集成員，依強度上色；白線＝平均，每 24 小時一個白點；白圈＝所選時間的平均位置 &nbsp;·&nbsp; 在地圖下方的強度圖左右拖曳就能換時間 &nbsp;·&nbsp; 點一個地方，看有多少成員通過 1°（約 111 公里）以內、什麼時候到，其他路徑會變淡 &nbsp;·&nbsp; 比較模式：模式可任選，一個模式一種顏色 &nbsp;·&nbsp; 用按鈕、兩指，或 Ctrl／⌘＋滾輪縮放 &nbsp;·&nbsp; 比例代表成員之間的一致程度，不是官方機率',
+    'note.tmap':        '線＝每個系集成員，依強度上色；白線＝平均，每 24 小時一個白點；白圈＝所選時間的平均位置 &nbsp;·&nbsp; 在地圖下方的強度圖左右拖曳就能換時間 &nbsp;·&nbsp; 點一個地方，看有多少成員通過 1°（約 111 公里）以內、什麼時候到，其他路徑會變淡 &nbsp;·&nbsp; 模式比較：模式可任選，一個模式一種顏色 &nbsp;·&nbsp; 用按鈕、兩指，或 Ctrl／⌘＋滾輪縮放 &nbsp;·&nbsp; 比例代表成員之間的一致程度，不是官方機率',
     'sub.score':        '校驗',
     'panel.score':      '模式路徑誤差',
     'score.model':      '模式',
@@ -6223,18 +6227,9 @@ function foldNotes(scope) {
         sum.innerHTML = `<span class="nf-lead">${lead.replace(/</g, '&lt;')}</span> <span class="nf-more">${t('note.how')} ▾</span>`;
     });
 }
-// 中文介面才載入 Noto Sans TC（字型 CSS 約 120 KB；英文讀者用不到）
-function ensureTcFont() {
-    if (currentLang !== 'zh' || $('#font-tc')) return;
-    const l = document.createElement('link');
-    l.id = 'font-tc'; l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..700&display=swap';
-    document.head.appendChild(l);
-}
 function applyLang(lang, save = true) {
     currentLang = (lang === 'zh') ? 'zh' : 'en';
     root.setAttribute('lang', currentLang === 'zh' ? 'zh-Hant' : 'en');
-    ensureTcFont();
     $$('[data-i18n]').forEach(el => {
         const txt = t(el.dataset.i18n, i18nParams(el));
         if (!txt) return;                       // 字典沒這個 key 就保留原文，不要清空
@@ -7855,8 +7850,8 @@ const Globe = (function () {
         const measureCtx = document.createElement('canvas').getContext('2d');
         function labelFrac(s) {
             const { name, sub } = labelText(s);
-            measureCtx.font = '600 60px Inter, sans-serif'; const a = measureCtx.measureText(name).width;
-            measureCtx.font = '400 30px Inter, sans-serif'; const b = measureCtx.measureText(sub).width;
+            measureCtx.font = '600 60px "Chiron GoRound TC", sans-serif'; const a = measureCtx.measureText(name).width;
+            measureCtx.font = '400 30px "Chiron GoRound TC", sans-serif'; const b = measureCtx.measureText(sub).width;
             return Math.min(1, (Math.max(a, b) + 34) / 512);
         }
         // 颱風靠得近時名稱會疊在一起：由強到弱依序放，每顆從「右上」開始試幾個候選位置
@@ -7905,12 +7900,12 @@ const Globe = (function () {
                 x.clearRect(0, 0, 512, 128);
                 x.textAlign = side > 0 ? 'left' : 'right';
                 x.fillStyle = s.color || '#fff'; x.fillRect(side > 0 ? 0 : 507, 16, 5, 96);
-                x.fillStyle = '#fff'; x.font = '600 60px Inter, sans-serif'; x.fillText(name, side > 0 ? 22 : 490, 70);
-                x.fillStyle = 'rgba(255,255,255,.66)'; x.font = '400 30px Inter, sans-serif'; x.fillText(sub, side > 0 ? 24 : 488, 110);
+                x.fillStyle = '#fff'; x.font = '600 60px "Chiron GoRound TC", sans-serif'; x.fillText(name, side > 0 ? 22 : 490, 70);
+                x.fillStyle = 'rgba(255,255,255,.66)'; x.font = '400 30px "Chiron GoRound TC", sans-serif'; x.fillText(sub, side > 0 ? 24 : 488, 110);
                 tex.needsUpdate = true;
             };
             draw();
-            if (document.fonts) document.fonts.load('600 60px Inter').then(draw).catch(() => {});
+            if (document.fonts) Promise.all(['600 60px', '400 30px'].map(f => document.fonts.load(f + ' "Chiron GoRound TC"', name + sub))).then(draw).catch(() => {});
             // 不做深度測試：標籤是面向鏡頭的平板，颱風靠近地球邊緣時平板會斜插進球面，
             // 下半（ID・風速那行）被球體擋掉；改成永遠畫在最上層，背面時由 frame() 淡出
             const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
@@ -7940,7 +7935,7 @@ const Globe = (function () {
                 color: col, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
             ring.position.copy(geo(lat, lon, 1.004)); ring.lookAt(out);
             spin.add(ring);
-            // 名稱標籤（跟頁面一樣用 Inter）
+            // 名稱標籤（跟頁面同一套字型）
             const pl = places[idx];
             const lab = label(s, pl.side);
             lab.position.copy(geo(lat + pl.dLat, lon + pl.dLon, 1.03));
