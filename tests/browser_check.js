@@ -1,0 +1,153 @@
+// 用真的瀏覽器操作網站，確認以前回報過、修過的問題沒有跑回來。
+//     python tests/browser_site.py /tmp/site && node tests/browser_check.js /tmp/site
+// 需要 playwright（CI 用 playwright-core＋內建的 Chrome：CHROME_CHANNEL=chrome）。
+// CHECK_ROUTE 可指定一個模組，攔下對外的請求改讀本機檔案（不能連外的環境用）。
+const http = require('http'), fs = require('fs'), path = require('path');
+const pw = (() => { try { return require('playwright'); } catch (e) { return require('playwright-core'); } })();
+const root = path.resolve(process.argv[2] || '.');
+const MIME = {html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', jpg: 'image/jpeg'};
+// 每個瀏覽器第一次抓某張圖故意慢 150 毫秒：換圖時有沒有露出底色才看得出來。第二次起立刻給（等於有快取）
+const seen = new Set();
+const server = http.createServer((q, a) => {
+  const key = (q.headers.cookie || '') + q.url, first = !seen.has(key); seen.add(key);
+  const p = decodeURIComponent(q.url.split('?')[0]), f = path.join(root, p.endsWith('/') ? p + 'index.html' : p), ext = f.split('.').pop(), img = /png|webp|jpg/.test(ext);
+  fs.readFile(f, (e, d) => setTimeout(() => { a.writeHead(e ? 404 : 200, {'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': img ? 'max-age=600' : 'no-cache'}); a.end(e ? '' : d); }, img && first ? 150 : 0));
+});
+const SIZES = [[1440, 900], [820, 1180], [390, 844], [320, 640]], STORM = '#/storm/WP912026';
+
+// 以下在網頁裡執行
+const helpers = () => {
+  window.W = ms => new Promise(r => setTimeout(r, ms));
+  window.V = () => document.querySelector('.view.active');
+  window.tab = async k => { V().querySelector(`.storm-tab[data-model="${k}"]`).click(); await W(350); };
+  window.shown = e => !!e.offsetParent && e.getBoundingClientRect().width > 0;
+  // 做一件事的同時逐個畫面看：框裡有沒有一張完全不透明的圖。回傳露出底色的畫面數
+  window.bare = async (box, act, ms) => {
+    let on = true, n = 0;
+    const look = () => {
+      if (!on) return;
+      const ok = [...box.querySelectorAll('.zoomable img')].filter(shown).some(i => { let o = 1; for (let k = i; k && k !== box; k = k.parentElement) o *= +getComputedStyle(k).opacity; return i.complete && i.naturalWidth && o > .99; });
+      if (!ok) n++;
+      requestAnimationFrame(look);
+    };
+    look(); await act(); await W(ms); on = false; return n;
+  };
+};
+
+(async () => {
+  await new Promise(r => server.listen(0, r));
+  const url = `http://localhost:${server.address().port}/`, bad = [];
+  const browser = await pw.chromium.launch(process.env.CHROME_CHANNEL ? {channel: process.env.CHROME_CHANNEL} : {});
+  let visitor = 0;
+  const open = async (w, h, lang, hash, opt = {}) => {
+    const ctx = await browser.newContext({viewport: {width: w, height: h}, isMobile: w < 900, hasTouch: w < 900, reducedMotion: 'reduce', ...opt});
+    if (process.env.CHECK_ROUTE) await require(path.resolve(process.env.CHECK_ROUTE)).route(ctx);
+    await ctx.addCookies([{name: 'visitor', value: String(++visitor), url}]);
+    await ctx.addInitScript(l => { localStorage.setItem('lang', l); }, lang); await ctx.addInitScript(helpers);
+    const page = await ctx.newPage(), say = m => bad.push(`[${w}px ${lang}] ${m}`);
+    page.on('pageerror', e => say('程式錯誤：' + e.message));
+    await page.goto(url + hash); await page.waitForTimeout(1500);
+    return {ctx, page, say};
+  };
+
+  // 1. 各種寬度：頁首不位移、分頁維持一排、不左右溢出、播放與暫停圖示只出現一個
+  const layout = async (w, h, lang) => {
+    const {ctx, page, say} = await open(w, h, lang, STORM);
+    const r = await page.evaluate(async () => {
+      const o = [], xs = () => [...document.querySelectorAll('header button, header a, header time')].filter(shown).map(e => Math.round(e.getBoundingClientRect().left)).join();
+      const a = xs(); document.querySelector('#tz-btn').click(); await W(150); if (xs() !== a) o.push('切換 UTC／臺灣時間時頁首會移動');
+      for (const k of ['now', 'track', 'strike', 'intensity', 'score']) {
+        await tab(k); V().querySelectorAll('details:not(.note-fold)').forEach(d => { d.open = true; }); await W(250);
+        if (document.documentElement.scrollWidth > innerWidth) o.push(`${k}：畫面左右溢出`);
+        for (const s of V().querySelectorAll('.seg')) { const t = [...s.querySelectorAll('button')].filter(shown).map(b => Math.round(b.getBoundingClientRect().top / 6)); if (new Set(t).size > 1) o.push(`${k}：分頁列折成兩排（${s.innerText.slice(0, 20)}）`); }
+        for (const b of V().querySelectorAll('.pc-main, .bm-play')) if (shown(b) && [...b.querySelectorAll('svg')].filter(x => x.getBoundingClientRect().width > 0).length !== 1) o.push(`${k}：播放與暫停圖示不是剛好一個`);
+      }
+      return o;
+    });
+    r.forEach(say); await ctx.close();
+  };
+
+  // 2. 換圖、拉動畫：不能一閃一閃
+  const flashing = async (w, h) => {
+    const {ctx, page, say} = await open(w, h, 'zh', STORM, {reducedMotion: 'no-preference'});      // 淡入動畫要開著，閃爍才看得到
+    const r = await page.evaluate(async () => {
+      const o = [], need = (name, n) => { if (n) o.push(`${name}：有 ${n} 個畫面露出底色（會一閃）`); };
+      const swap = async (k, id, name) => {
+        await tab(k); const box = V().querySelector(`[id$="-${id}"]`), d = box.closest('details'); if (d) d.open = true; box.scrollIntoView(); await W(700);
+        for (const b of [...box.querySelectorAll('.model-tab-btn')].filter(shown).slice(1, 4)) need(name, await bare(box, () => b.click(), 420));
+      };
+      await swap('now', 'sat', '切換衛星雲圖樣式'); await swap('now', 'steer', '切換導引氣流時數'); await swap('strike', 'strikex', '切換侵襲時段');
+      for (const [k, name] of [['track', '路徑圖換模式'], ['strike', '侵襲圖換模式'], ['intensity', '強度圖換模式']]) {
+        await tab(k); const pane = [...V().querySelectorAll('.tab-pane')].find(p => p.dataset.model === k), box = pane.querySelector('.seg.mt-linked').closest('.panel'), s = V().querySelector('.model-select'); box.scrollIntoView(); await W(700);
+        for (const m of ['GENC', 'ECMWF', 'WN3-C']) need(name, await bare(box, () => { s.value = m; s.dispatchEvent(new Event('change', {bubbles: true})); }, 420));
+      }
+      await tab('now'); const P = [...V().querySelectorAll('.player')].find(shown); P.scrollIntoView();
+      for (let i = 0; i < 40 && !P.querySelector('.frame-stage.buffered'); i++) await W(250);
+      const t = P.querySelector('.timeline');
+      need('拉動畫的時間軸', await bare(P, async () => { for (let i = 0; i < 75; i++) { t.value = Math.round((1 - Math.abs(i % 30 - 15) / 15) * 17); t.dispatchEvent(new Event('input', {bubbles: true})); await W(40); } t.value = 5; t.dispatchEvent(new Event('input', {bubbles: true})); }, 300));
+      if (!/005\.webp/.test(P.querySelector('.is-front').src)) o.push('拉動畫的時間軸：沒有停在放手的那一格');
+      return o;
+    });
+    r.forEach(say); await ctx.close();
+  };
+
+  // 3. 大地圖、我的位置、校驗、自動更新
+  const storm = async (w, h) => {
+    const {ctx, page, say} = await open(w, h, 'zh', STORM);
+    // 網站剛建好，頁面要過 12 分鐘才會去看有沒有更新：把瀏覽器的時鐘撥快一小時
+    await page.addInitScript(() => { const now = Date.now.bind(Date); Date.now = () => now() + 36e5; }); await page.reload(); await page.waitForTimeout(1500);
+    let bump = true; await page.route('**/status.json*', r => r.fulfill({json: {updated: bump ? '2099-01-01T00:00:00+08:00' : ''}}));
+    (await page.evaluate(async () => {
+      const o = [], q = s => V().querySelector(s), bm = [...V().querySelectorAll('.bm-models button')];
+      if (bm.length !== 5) return ['大地圖沒有載入'];
+      if (!/^\d+\/\d\d \d\dZ$/.test(q('.bm-when').textContent)) o.push('大地圖的時間不是 UTC：' + q('.bm-when').textContent);
+      // 模式比較：選到的每個模式都要畫出成員
+      bm[0].click(); await W(300); q('.bm-show [data-k=mean]').click(); await W(300);
+      const c = q('.bm-tracks'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      for (const b of [...V().querySelectorAll('.bm-models button')].slice(1)) {
+        const k = b.style.getPropertyValue('--c').trim(), [R, G, B] = [1, 3, 5].map(i => parseInt(k.slice(i, i + 2), 16)); let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 120 && Math.abs(d[i] - R) + Math.abs(d[i + 1] - G) + Math.abs(d[i + 2] - B) < 30) n++;
+        if (n < 8) o.push(`模式比較沒有畫出 ${b.textContent} 的成員`);
+      }
+      q('.bm-show [data-k=mean]').click(); q('.bm-models button').click(); await W(300);
+      // 換起報時間：時間軸的長度要跟著換
+      const len = () => +q('.bm-plume').getAttribute('aria-valuemax'), a = len(); V().querySelectorAll('.bm-runs button')[1].click(); await W(500); if (len() === a) o.push('換起報時間後，時間軸長度沒有更新'); V().querySelectorAll('.bm-runs button')[0].click(); await W(400);
+      // 我的位置
+      await tab('strike'); const m = q('[id$="-mine"]'); m.scrollIntoView(); await W(700); const s = m.querySelector('select'); s.selectedIndex = 2; s.dispatchEvent(new Event('change', {bubbles: true})); await W(500); if (m.querySelectorAll('tr').length < 4) o.push('「我的位置」算不出結果');
+      // 校驗分頁裡的鈕不能把整頁切走
+      await tab('score'); await W(600); const pane = [...V().querySelectorAll('.tab-pane')].find(p => p.dataset.model === 'score');
+      for (const b of [...pane.querySelectorAll('button[role=tab]')].filter(shown)) { b.click(); await W(40); if (pane.style.display === 'none') { o.push(`按「${b.textContent.trim()}」跳到別的分頁`); await tab('score'); } }
+      return o;
+    })).forEach(say);
+    // 拖曳時間（觸控用手指）
+    const plume = await page.$('.view.active .bm-plume'); await plume.scrollIntoViewIfNeeded(); const B = await plume.boundingBox(), y = B.y + B.height / 2, now = () => plume.getAttribute('aria-valuenow'), t0 = +await now();
+    if (w < 900) { const cdp = await ctx.newCDPSession(page), T = (type, x) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: x ? [{x, y}] : []}); await T('touchStart', B.x + 60); for (let i = 1; i <= 8; i++) await T('touchMove', B.x + 60 + i * (B.width - 100) / 8); await T('touchEnd'); }
+    else { await page.mouse.move(B.x + 80, y); await page.mouse.down(); await page.mouse.move(B.x + B.width - 60, y, {steps: 8}); await page.mouse.up(); }
+    await page.waitForTimeout(200); if (+await now() < t0 + 30) say('大地圖的時間拖不動');
+    // 自動更新後接著看：模式、時間、分頁、展開的區塊都要留著
+    const state = () => page.evaluate(() => [V().querySelector('.bm-models [aria-pressed=true]').textContent, V().querySelector('.bm-when').textContent, V().querySelector('.storm-tab.active').dataset.model, (V().querySelector('.env-tile') || {}).open].join(' ｜ '));
+    await page.evaluate(async () => { await tab('now'); V().querySelector('.env-tile summary').click(); V().querySelectorAll('.bm-models button')[2].click(); await W(400); });
+    const before = await state(); await Promise.all([page.waitForNavigation(), page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))]); bump = false; await page.waitForTimeout(1500);
+    const after = await state(); if (after !== before) say(`自動更新後沒有接著看：${before} → ${after}`);
+    await ctx.close();
+  };
+
+  // 4. 其他頁：兩顆颱風都在首頁、生成潛勢比較、歷史
+  const others = async (w, h) => {
+    const {ctx, page, say} = await open(w, h, 'zh', '');
+    (await page.evaluate(async () => {
+      const o = [], go = async r => { location.hash = r; await W(900); if (document.documentElement.scrollWidth > innerWidth) o.push(`${r} 左右溢出`); };
+      for (const id of ['WP912026', 'WP922026']) if (![...V().querySelectorAll(`a[href="#/storm/${id}"]`)].some(shown)) o.push(`首頁沒有列出 ${id}`);
+      await go('#/genesis'); document.querySelector('#gen-compare-btn').click(); await W(500); const i = document.querySelector('.cmp-top img'), s = document.querySelector('#cmp-a'), a = i.src; s.selectedIndex = 2; s.dispatchEvent(new Event('change')); await W(500); if (i.src === a || !i.naturalWidth) o.push('生成潛勢比較換不了圖');
+      await go('#/archive'); for (const c of V().querySelectorAll('.arch-fig')) { const y = [...c.children].filter(shown).map(e => { const k = document.createElement('span'); k.style.cssText = 'display:inline-block;width:0;height:0'; e.appendChild(k); const v = k.getBoundingClientRect().bottom; k.remove(); return v; }); if (Math.max(...y) - Math.min(...y) > 1) o.push('歷史卡片的文字沒有對齊'); }
+      await go('#/about'); return o;
+    })).forEach(say); await ctx.close();
+  };
+
+  const jobs = [...SIZES.flatMap(([w, h]) => ['zh', 'en'].map(l => () => layout(w, h, l))), () => flashing(1440, 900), () => flashing(390, 844), () => storm(1440, 900), () => storm(390, 844), () => others(1440, 900), () => others(390, 844)];
+  const next = async () => { for (let j; (j = jobs.shift());) await j().catch(e => bad.push('測試中斷：' + String(e.message).split('\n')[0])); };
+  await Promise.all([next(), next(), next()]);
+  await browser.close(); server.close();
+  [...new Set(bad)].forEach(b => console.log('FAIL:', b)); console.log('[BROWSER]', bad.length ? `${bad.length} 個問題` : 'OK');
+  process.exit(bad.length ? 1 : 0);
+})();

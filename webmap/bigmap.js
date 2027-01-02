@@ -16,22 +16,20 @@ const T = {
     pct: (k, n) => `${n} 個成員裡有 <b>${k} 個</b>的中心會通過 1°（約 111 公里）以內。`, arr: (m, a, b, w) => `抵達時間的中位數是 <b>${m}</b>，中間一半落在 ${a} 到 ${b}；那時風速約 <b>${w} kt</b>。`, arr1: (m, w) => `抵達時間約 <b>${m}</b>，那時風速約 <b>${w} kt</b>。`,
     brief: (a, b) => `多在 ${a} 到 ${b} 抵達`, brief1: m => `約 ${m} 抵達`, of: (k, n, w) => k ? `${k}/${n} 個成員通過，那時約 ${w} kt` : `${n} 個成員都沒有通過 1° 以內`,
     zero: n => `${n} 個成員的中心都沒有通過 1°（約 111 公里）以內。`, allm: s => `${s}：通過 1° 以內的成員`, allp: '中心通過 1°（約 111 公里）以內的成員比例', slider: '預報時間', valuetext: (h, t, s) => `${h} 小時後，${t}。${s}`, map: '互動路徑地圖，方向鍵可移動',
-    credit: {tw: '時間是臺灣時間，起報是 UTC。海岸線：GSHHG', utc: '時間都是 UTC。海岸線：GSHHG'}, fail: '預報資料讀不到，請重新整理。', arrive: '抵達', na: '這一期還沒有這個模式'},
+    credit: '時間都是 UTC。海岸線：GSHHG', fail: '預報資料讀不到，請重新整理。', arrive: '抵達', na: '這一期還沒有這個模式'},
   en: {all: 'Compare models', models: 'Choose a model', runs: 'Choose a run', show: 'Show on map', members: 'Members', mean: 'Mean', det: 'Deterministic', latest: 'latest', play: 'Play', pause: 'Pause', zin: 'Zoom in', zout: 'Zoom out', fit: 'Show the whole track',
-    say: (a, n, m, lo, hi) => `${a}/${n} members left, median wind ${m} kt, 80% in ${lo}–${hi}`, sayAll: (k, a, n, lo, hi) => `${a}/${n} members left in ${k} models, median winds ${lo === hi ? lo : lo + '–' + hi} kt`, sayNone: 'No member reaches this time',
+    say: (a, n, m, lo, hi) => `${a}/${n} members left, median wind ${m} kt, 80% in ${lo}–${hi}`, sayAll: (k, a, n, lo, hi) => `${a}/${n} members left in ${k} model${k > 1 ? 's' : ''}, median winds ${lo === hi ? lo : lo + '–' + hi} kt`, sayNone: 'No member reaches this time',
     hint: 'Tap anywhere on the map to see how many members pass it.', clear: 'Clear', here: (a, b) => `${a}°N ${b}`,
     pct: (k, n) => `<b>${k} of ${n}</b> members bring the center within 1° (about 111 km).`, arr: (m, a, b, w) => `Median arrival is <b>${m}</b>. The middle half arrive from ${a} to ${b}, with winds near <b>${w} kt</b>.`, arr1: (m, w) => `Arrival is near <b>${m}</b>, with winds near <b>${w} kt</b>.`,
     brief: (a, b) => `Mostly ${a} to ${b}`, brief1: m => `Near ${m}`, of: (k, n, w) => k ? `${k}/${n} members pass, near ${w} kt` : `None of ${n} members pass within 1°`,
     zero: n => `None of the ${n} members bring the center within 1° (about 111 km).`, allm: s => `${s}: members within 1°`, allp: 'Share of members whose center passes within 1° (about 111 km)', slider: 'Forecast time', valuetext: (h, t, s) => `${h} hours ahead, ${t}. ${s}`, map: 'Interactive track map, arrow keys pan',
-    credit: {tw: 'Times are Taiwan time, runs are UTC. Coastline: GSHHG', utc: 'All times are UTC. Coastline: GSHHG'}, fail: 'The forecast data did not load. Reload the page.', arrive: 'Arrival', na: 'This model has no forecast in this run'}
+    credit: 'All times are UTC. Coastline: GSHHG', fail: 'The forecast data did not load. Reload the page.', arrive: 'Arrival', na: 'This model has no forecast in this run'}
 };
 const PI = Math.PI, H1 = 36e5, FONT = '"Chiron GoRound TC","PingFang TC","Microsoft JhengHei",sans-serif';
 const catI = k => { let i = 0; for (let j = 1; j < 7; j++) if (k >= CAT[j][1]) i = j; return i; }, colOf = k => CAT[catI(k)][2];
 const q = (a, p) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), i = (s.length - 1) * p, f = Math.floor(i); return s[f] + (s[Math.min(f + 1, s.length - 1)] - s[f]) * (i - f); };
 const z2 = n => String(n).padStart(2, '0'), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-// 時區跟著頁首的切換鈕（<html data-tz>）
-const isUTC = () => document.documentElement.dataset.tz === 'utc', off = () => isUTC() ? 0 : 288e5;
-const tw = ms => { const d = new Date(ms + off()); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${z2(d.getUTCHours())}:${z2(d.getUTCMinutes())}`; };
+// 時間一律用 UTC，和圖片、表格裡的時間一致；頁首的時區鈕只管「更新於」那個時間（#51）
 const runLabel = ms => { const d = new Date(ms); return `${d.getUTCMonth() + 1}/${z2(d.getUTCDate())} ${z2(d.getUTCHours())}Z`; };
 const east = lon => lon < 0 ? lon + 360 : lon, lonTxt = lon => lon > 180 ? `${(360 - lon).toFixed(1)}°W` : `${lon.toFixed(1)}°E`;
 /** 某成員在 t 小時的 [lat, lon, kt]；超出資料長度回傳 null */
@@ -57,9 +55,9 @@ function prep(d) {
   const at = n => Date.parse((d.inits || {})[n] || d.init); d.names = Object.keys(d.models).filter(n => (d.models[n].members || []).length);
   d.ref = Math.max(...d.names.map(at));
   for (const n of d.names) {
-    const M = d.models[n]; M.t0 = at(n); M.n = M.members.length; M.own = M.members.map(line).filter(Boolean);
+    const M = d.models[n]; M.t0 = at(n); M.n = M.members.length; M.own = M.members.map((r, i) => { const m = line(r); if (m) m.i = i + 1; return m; }).filter(Boolean);
     const last = m => m.p[m.p.length - 1][3], av = line((M.mean || []).filter(x => x[2] != null && M.own.filter(m => last(m) >= x[3]).length >= M.own.length / 2));
-    const shift = (m, h) => m && {p: h ? m.p.map(x => [x[0], x[1], x[2], x[3] + h]) : m.p, w: m.w}, off = (M.t0 - d.ref) / H1, D = line(M.det), dt = Date.parse(M.det_init || d.init);
+    const shift = (m, h) => m && {i: m.i, p: h ? m.p.map(x => [x[0], x[1], x[2], x[3] + h]) : m.p, w: m.w}, off = (M.t0 - d.ref) / H1, D = line(M.det), dt = Date.parse(M.det_init || d.init);
     M.one = {list: M.own, avg: av, det: shift(D, (dt - M.t0) / H1), t0: M.t0};
     M.cmp = off ? {list: M.own.map(m => shift(m, off)), avg: shift(av, off), det: shift(D, (dt - d.ref) / H1), t0: d.ref} : {...M.one, det: shift(D, (dt - d.ref) / H1)};
   }
@@ -72,10 +70,11 @@ export async function init(box, L, opt = {}) {
   const obs = JSON.parse(box.dataset.obs || '[]').filter(o => o[1] != null && o[2] != null).map(o => [Date.parse(o[0]), o[1], east(o[2]), o[3]]);
   const st = {cmp: false, picks: new Set(), model: null, run: null, t: 72, members: true, mean: true, det: false, place: null, play: false, reveal: 1};
   let latest, data, sel = [], maxT = 120, map, W = 0, H = 0, dpr = 1, full = [], baseKey = '', cityShown = [], zones = [], ideas = [];
+  const KEEP = 'bigmap:' + box.dataset.src; let kept = null; try { kept = JSON.parse(sessionStorage.getItem(KEEP)); sessionStorage.removeItem(KEEP); } catch (e) {}
   const cache = new Map(), nm = n => ENS[n] || n, col = n => MC[n] || MORE[Math.max(0, latest.names.filter(x => !MC[x]).indexOf(n)) % MORE.length];
   const get = async iso => { const u = iso ? box.dataset.src.replace(/\.json/, `_${iso.slice(0, 13).replace(/[-T]/g, '')}.json`) : box.dataset.src; if (!cache.has(u)) cache.set(u, prep(await (await fetch(u)).json())); return cache.get(u); };
   const cmp = () => st.cmp, names = () => cmp() ? data.names.filter(n => st.picks.has(n)) : [st.model], R = n => data.models[n][cmp() ? 'cmp' : 'one'];
-  const T0 = () => cmp() ? data.ref : data.models[st.model].t0, at = h => tw(T0() + Math.round(h) * H1), restT = () => maxT >= 200 ? 72 : 24;
+  const T0 = () => cmp() ? data.ref : data.models[st.model].t0, at = h => runLabel(T0() + Math.round(h) * H1), restT = () => maxT >= 200 ? 72 : 24;
 
   function pick() {
     const P = st.place;
@@ -131,7 +130,7 @@ export async function init(box, L, opt = {}) {
     const text = (s, x, y, c) => { g.lineWidth = 3.5; g.strokeStyle = '#000'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); };
     if (P) { const [x, y] = pt([P.lat, P.lon]), c = CITY.find(k => k[0] === P.id), r = 256 / 360 * v.s + 2; g.font = CF; const w = c ? g.measureText(cname(c)).width + 9 : 0; g.font = DF; busy.push([x - r - (x - w - r < 2 ? 0 : w), y - 9, x + r + (x - w - r < 2 ? w : 0), y + 9]); }
     // 平均路徑每 24 小時一個點，只看一個模式時標日期
-    const t0 = T0() + off(), first = (Math.ceil(t0 / 864e5) * 864e5 - t0) / H1;
+    const t0 = T0(), first = (Math.ceil(t0 / 864e5) * 864e5 - t0) / H1;
     if (st.mean) for (const n of names()) { const a = R(n).avg; if (!a) continue;
       for (const h of cmp() ? [...Array(17)].map((_, i) => i * 24) : [0, ...[...Array(17)].map((_, i) => first + i * 24).filter(h => h > 0)]) { if (h > maxT || (h > t && ghost < 1)) break; const p = posAt(a, h); if (!p) continue; const [x, y] = pt(p);
         g.beginPath(); g.arc(x, y, cmp() ? 2.6 : 4.2, 0, 7); g.fillStyle = cmp() ? col(n) : '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1.6; g.stroke();
@@ -145,6 +144,27 @@ export async function init(box, L, opt = {}) {
       const [x, y] = pt([P.lat, P.lon]); g.beginPath(); g.moveTo(x - 5, y); g.lineTo(x + 5, y); g.moveTo(x, y - 5); g.lineTo(x, y + 5); g.stroke(); }
   }
 
+  /** 滑鼠附近的是哪個成員（或平均、決定報）、什麼時間、風速多少；先看目前時間的圓點，再看路徑上的點 */
+  function nearest(mx, my) {
+    const v = view(), P = st.place; let best = null, bd = 100;
+    const hit = (x, y, k, o) => { const d = ((x - mx) ** 2 + (y - my) ** 2) * k; if (d < bd) { bd = d; best = {...o, x, y}; } };
+    const scan = (m, o, k) => {
+      const p = posAt(m, st.t); if (p) hit(px(p[1]) * v.s - v.x, py(p[0]) * v.s - v.y, k * .4, {...o, t: st.t, kt: p[2]});
+      m.w.forEach((w, i) => hit(w[0] * v.s - v.x, w[1] * v.s - v.y, k, {...o, t: m.p[i][3], kt: m.p[i][2]}));
+    };
+    for (const n of names()) { const r = R(n);
+      if (st.members) for (const m of r.list) if (!P || m.hit) scan(m, {n, who: '#' + m.i}, 1);
+      if (st.mean && r.avg) scan(r.avg, {n, who: L10().mean}, .5);
+      if (st.det && r.det) scan(r.det, {n, who: data.models[n].det_name || L10().det}, .5); }
+    return best;
+  }
+  const tip = document.createElement('div'); tip.className = 'bm-tip'; tip.hidden = true; el.box.appendChild(tip);
+  function showTip(mx, my) {
+    const b = data && nearest(mx, my); tip.hidden = !b; if (!b) return;
+    tip.textContent = `${cmp() ? nm(b.n) + ' ' : ''}${b.who}　+${Math.round(b.t)} h　${at(b.t)}　${Math.round(b.kt)} kt`;
+    const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.transform = `translate(${Math.round(Math.max(4, Math.min(W - w - 4, b.x - w / 2)))}px,${Math.round(b.y - h - 12 < 4 ? b.y + 14 : b.y - h - 12)}px)`;
+  }
+
   /* ── 強度圖＝時間軸 ── */
   let PW = 0, PH = 0, layer = null; const top0 = 22, left0 = () => phone() ? 38 : 46, lanes = () => st.place ? (cmp() ? names().length * 5 + 6 : 16) : 0;
   const X = t => left0() + (PW - left0() - 14) * t / maxT, Y = k => { const b = PH - 20 - lanes(); return b - (b - top0) * Math.max(0, Math.min(k, 180) - 10) / 170; };
@@ -155,7 +175,7 @@ export async function init(box, L, opt = {}) {
     CAT.forEach(([c, k], i) => { const hi = i < 6 ? CAT[i + 1][1] : 175, y = Y((Math.max(k, 10) + hi) / 2); if (k) { g.strokeStyle = '#262626'; g.beginPath(); g.moveTo(left0(), Y(k) + .5); g.lineTo(PW - 14, Y(k) + .5); g.stroke(); }
       if (ly - y >= 11.5) { g.font = `600 ${phone() ? 11 : 12}px ${FONT}`; g.fillStyle = cmp() ? '#9a9a9a' : INK[i]; g.textAlign = 'left'; g.fillText(c, 0, y); ly = y; } });
     g.strokeStyle = '#555'; g.beginPath(); g.moveTo(left0(), base + .5); g.lineTo(PW - 14, base + .5); g.stroke();
-    g.font = `500 12px ${FONT}`; g.textAlign = 'center'; let lx = -99; const t0 = T0() + off(), first = (Math.ceil(t0 / 864e5) * 864e5 - t0) / H1;
+    g.font = `500 12px ${FONT}`; g.textAlign = 'center'; let lx = -99; const t0 = T0(), first = (Math.ceil(t0 / 864e5) * 864e5 - t0) / H1;
     for (let t = first; t <= maxT; t += 24) { const d = new Date(t0 + t * H1), x = X(t); g.strokeStyle = '#262626'; g.beginPath(); g.moveTo(x, top0); g.lineTo(x, PH - 17); g.stroke(); if (x - lx > 38 && x < PW - 16) { g.fillStyle = '#b4b4b4'; g.fillText(`${d.getUTCMonth() + 1}/${d.getUTCDate()}`, x, PH - 7); lx = x; } }
     h.beginPath(); h.rect(left0(), 0, PW, PH); h.clip();
     const by = new Map();
@@ -201,7 +221,7 @@ export async function init(box, L, opt = {}) {
     const own = cmp() ? latest.ref : latest.models[st.model]?.t0, same = latest.names.every(n => latest.models[n].t0 === latest.ref), runs = (latest.runs || []).filter(r => !((same || !cmp()) && Date.parse(r) === own));
     el.runs.innerHTML = `<button type="button" data-r="" aria-pressed="${!st.run}">${(same || !cmp()) && own ? runLabel(own) + ' ' : ''}${Tt.latest}</button>` + runs.map(r => `<button type="button" data-r="${r}" aria-pressed="${r === st.run}">${runLabel(Date.parse(r))}</button>`).join('');
     const ks = ['members', 'mean', ...(data.names.some(n => (cmp() ? st.picks.has(n) : n === st.model) && R(n).det) ? ['det'] : [])];
-    el.show.innerHTML = ks.map(k => `<button type="button" data-k="${k}" aria-pressed="${st[k]}">${Tt[k]}</button>`).join(''); el.credit.textContent = Tt.credit[isUTC() ? 'utc' : 'tw'];
+    el.show.innerHTML = ks.map(k => `<button type="button" data-k="${k}" aria-pressed="${st[k]}">${Tt[k]}</button>`).join(''); el.credit.textContent = Tt.credit;
     [Tt.zin, Tt.zout, Tt.fit].forEach((l, i) => el.zoom.children[i].setAttribute('aria-label', l)); playBtn(); placeBox();
   }
   let queued = false; const paint = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; if (!W || !data) return; zone(); drawMap(); drawPlume(); readout(); }); };
@@ -249,10 +269,15 @@ export async function init(box, L, opt = {}) {
     pl.onkeydown = e => { const d = {ArrowRight: 6, ArrowUp: 6, ArrowLeft: -6, ArrowDown: -6, PageUp: 24, PageDown: -24}[e.key]; if (d || e.key === 'Home' || e.key === 'End') { e.preventDefault(); e.stopPropagation(); st.hand = true; stop(); setT(d ? st.t + d : e.key === 'Home' ? 0 : maxT); } };
     el.play.onclick = () => { st.hand = true; st.play = !st.play; playBtn(); if (!st.play) return; if (st.t >= maxT - .5) st.t = 0; let p = performance.now(); const f = now => { if (!st.play) return; if (!box.offsetParent) return stop(); st.t += (now - p) / 1000 * maxT / 9; p = now; if (st.t >= maxT) { st.t = maxT; stop(); } drawMap(); drawPlume(); readout(); if (st.play) requestAnimationFrame(f); }; requestAnimationFrame(f); };
     map.on('move zoom', () => drawMap()).on('click', e => { const p = e.containerPoint; let best = null, bd = 22; for (const [c, x, y] of cityShown) { const d = Math.hypot(x - p.x, y - p.y); if (d < bd) { bd = d; best = c; } } setPlace(best ? {id: best[0], lat: best[1], lon: best[2]} : {lat: e.latlng.lat, lon: e.latlng.lng}); });
+    // 滑鼠移到路徑上：顯示是哪個成員、時間與風速（手指點的是地點，不顯示）
+    let tq = 0; el.map.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; cancelAnimationFrame(tq); if (e.buttons) { tip.hidden = true; return; } const r = el.box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; tq = requestAnimationFrame(() => showTip(x, y)); });
+    el.map.addEventListener('pointerleave', () => { cancelAnimationFrame(tq); tip.hidden = true; }); map.on('zoom', () => { tip.hidden = true; });
+    // 網頁自動更新前記下目前的樣子，更新後接著看，不用從頭再來
+    document.addEventListener('pagerefresh', () => { const c = map.getCenter(); try { sessionStorage.setItem(KEEP, JSON.stringify({cmp: st.cmp, picks: [...st.picks], model: st.model, run: st.run, when: T0() + st.t * H1, members: st.members, mean: st.mean, det: st.det, place: st.place, c: [c.lat, c.lng], z: map.getZoom()})); } catch (e) {} });
     // 滑鼠滾輪直接縮放地圖（觸控板雙指縮放也一樣）
     el.map.addEventListener('wheel', e => { e.preventDefault(); map.setZoomAround(map.mouseEventToContainerPoint(e), map.getZoom() - Math.max(-60, Math.min(60, e.deltaY)) / 110, {animate: false}); }, {passive: false});
     let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (!box.offsetParent) return; const w = W; placeBox(); sizeMap(); map.invalidateSize({animate: false, pan: false}); if (Math.abs(w - W) > 40) fit(); plumeStatic(); paint(); }, 60); }).observe(box);
-    new MutationObserver(() => { chrome(); plumeStatic(); paint(); }).observe(root, {attributes: true, attributeFilter: ['lang', 'data-tz']});
+    new MutationObserver(() => { chrome(); plumeStatic(); paint(); }).observe(root, {attributes: true, attributeFilter: ['lang']});
     // 網頁字型是分段下載的：畫布上的中文等那一段到了再重畫一次
     document.fonts.addEventListener('loadingdone', () => { if (data) { plumeStatic(); paint(); } });
     onCoast(() => { baseKey = ''; paint(); });
@@ -264,6 +289,10 @@ export async function init(box, L, opt = {}) {
     [latest] = await Promise.all([get(null), need('a'), Promise.race([fonts, new Promise(r => setTimeout(r, 1500))])]); data = latest; if (!data.names.length) throw Error('no members');
     st.model = (opt.model && data.names.find(n => opt.group(n) === opt.group(opt.model))) || data.names[0]; suggest(); chrome(); sizeMap();
     map = L.map(el.map, {zoomControl: false, attributionControl: false, zoomAnimation: false, fadeAnimation: false, zoomSnap: 0, zoomDelta: .75, scrollWheelZoom: false, minZoom: 2.5, maxZoom: 8.5, maxBounds: [[-30, 75], [70, 228]], maxBoundsViscosity: .8, doubleClickZoom: false}).setView([22, 140], 4);
-    bind(); await change({}, true, true);
+    bind();
+    if (!kept) return await change({}, true, true);
+    const has = n => data.names.includes(n), run = (latest.runs || []).includes(kept.run) ? kept.run : null;
+    map.setView(kept.c, kept.z, {animate: false}); await change({cmp: kept.cmp, picks: new Set(kept.picks.filter(has)), model: has(kept.model) ? kept.model : st.model, run, members: kept.members, mean: kept.mean, det: kept.det, place: kept.place}, false);
+    setT((kept.when - T0()) / H1);
   } catch (e) { console.warn('[bigmap]', e); el.say.textContent = L10().fail; }
 }

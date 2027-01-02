@@ -80,7 +80,7 @@
 
 選用的 secret：`NTFY_TOPIC`（ntfy.sh 的主題名稱）。設定後，每次更新發現的新事件會推播到該主題，在 ntfy app 訂閱同一個主題就會收到通知；沒有設定就不會發送。
 
-`tests/test_site.py` 是不需下載資料的建站測試（`.github/workflows/ci.yml` 在每個 PR 上執行）。
+`tests/test_site.py` 是不需下載資料的建站測試；`tests/browser_check.js` 用真的瀏覽器操作一個假颱風的網站（`tests/browser_site.py` 產生），確認以前修過的問題沒有再出現。兩個都由 `.github/workflows/ci.yml` 在每個 PR 上執行。
 
 ## 注意
 

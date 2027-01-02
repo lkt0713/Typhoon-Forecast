@@ -2149,6 +2149,10 @@ CHANGELOG = [
         ('拉動畫的時間軸時，圖片不會再一閃一閃', 'Animations no longer flash when you drag the time slider'),
         ('在大地圖上滾動滑鼠滾輪可以直接縮放；點開的圖片固定在畫面正中央',
          'The mouse wheel now zooms the big map directly, and enlarged images open in the center of the screen'),
+        ('換模式、時數或衛星樣式時，圖片也不會再閃一下，頁面不會跳動；網頁自動更新後，大地圖會停在原本看的模式和時間',
+         'Switching models, forecast hours or satellite styles no longer flashes or makes the page jump. After an automatic refresh, the big map stays on the model and time you were viewing'),
+        ('滑鼠移到大地圖的路徑上，會顯示是哪個成員、時間和風速',
+         'Hover over a track on the big map to see the member, time and wind speed'),
     ]),
     ('7.6.3', '2027-01-02', [
         ('修正全球都沒有颱風時，GEFS 從生成潛勢頁消失的問題',
@@ -4990,14 +4994,13 @@ header.compact .theme-btn { min-width: 38px; justify-content: center; }
 header.compact .theme-btn .bi + .bt, header.compact #lang-btn .bt, header.compact #tz-btn .bi, header.compact #tz-btn .bt { display: none; }
 header.compact #lang-btn .bt-short, header.compact #tz-btn .bt-short { display: inline; }
 time.tz { font-variant-numeric: tabular-nums; }
-#tz-btn { min-width: 7.4em; justify-content: center; }
-html[lang="en"] #tz-btn { min-width: 8.4em; }
-header.compact #tz-btn, html[lang="en"] header.compact #tz-btn { min-width: 5em; }
-@media (max-width: 720px) { #tz-btn, html[lang="en"] #tz-btn { min-width: 5em; } }
+/* 時區鈕：兩種文字疊在同一格，寬度永遠是比較寬的那個，切換時旁邊的東西不會動（任何字型、語言都一樣） */
+#tz-btn { justify-content: center; }
+#tz-btn .bt::after, #tz-btn .bt-short::after { content: attr(data-wide); display: block; height: 0; visibility: hidden; overflow: hidden; }
 /* 最窄的手機（≤360px）：「更新於」字樣省掉只留時間，時區鈕不再撐寬，四個東西才排得下 */
 @media (max-width: 360px) {
     #update-badge .ub-text > span:first-child { display: none; }
-    #tz-btn, html[lang="en"] #tz-btn { min-width: 0; padding-left: 9px; padding-right: 9px; }
+    #tz-btn { padding-left: 9px; padding-right: 9px; }
 }
 header.mini .brand-text { display: none; }
 .top-nav.tight .nav-link { padding-left: 9px; padding-right: 9px; }
@@ -5150,6 +5153,8 @@ html[lang^="zh"] .panel-header { letter-spacing: 0; }
 .bigmap.cmp .bm-models i { display: block; }
 .bm-place { right: var(--gut); top: 18px; width: 268px; background: #000; border: 1px solid var(--line); padding: 14px 16px 16px; }
 .bm-place:empty { display: none; }
+.bm-tip { position: absolute; z-index: 3; left: 0; top: 0; padding: 3px 9px 4px; background: #fff; color: #000; font-size: 13px; font-weight: 600; line-height: 1.5; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.bm-tip[hidden] { display: none; }
 .bm-place h3 { font-size: 17px; font-weight: 700; line-height: 1.35; }
 .bm-place .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .bm-place .hd button, .bm-place .mini button { color: var(--mid); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; flex: none; }
@@ -5349,11 +5354,13 @@ footer { border-top: 1px solid var(--border); margin: 0; padding: 32px 0 20px; p
 
 /* 寬螢幕：標題、分頁、說明排在左欄，圖在右欄，跟大地圖左邊的模式欄對齊 */
 @media (min-width: 1180px) {
-    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)), .genesis-single > .model-panel { display: grid; grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; gap: 0 44px; align-items: start; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)), .genesis-single > .model-panel { display: grid; grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr; gap: 0 44px; align-items: start; }
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > :is(.zoomable, .model-panel, .player), .genesis-single > .model-panel > .zoomable { grid-column: 2; grid-row: 1 / span 4; }
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .city-table-wrap { grid-column: 2; margin-top: 16px; }
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .panel-header { flex-direction: column; align-items: flex-start; }
-    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .seg { flex-wrap: wrap; overflow: visible; margin: 0 0 12px -12px; }
+    /* 分頁列放在圖的正上方、維持一排（左欄只有 270px，放那裡會折成兩排） */
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .seg { grid-column: 2; grid-row: 1; justify-self: start; margin: 0 0 12px; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)):has(> .seg:not(.mt-linked), > .seg.mt-variants) > :is(.zoomable, .model-panel, .player) { grid-row: 2 / span 4; }
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .note-fold { margin-top: 0; }
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .note-fold > summary { display: block; line-height: 1.65; }
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .note-fold > summary::before { display: none; }
@@ -6196,6 +6203,7 @@ function applyTz(mode, save = true) {
     if (b) {
         const k = tzMode === 'tw' ? 'btn.tz.tw' : 'btn.tz.utc';
         b.innerHTML = btnHTML('clock', t(k), t(k + '.short'));
+        $('.bt', b).dataset.wide = t('btn.tz.tw'); $('.bt-short', b).dataset.wide = t('btn.tz.tw.short');   // 預留比較寬的那個字
         b.setAttribute('aria-pressed', tzMode === 'tw' ? 'true' : 'false');
         b.title = t('btn.tz.title', { z: t(k) });
     }
@@ -6549,8 +6557,35 @@ async function loadFrags(scope, filter) {
         }
     }
 }
+// 新的圖載入並解碼完才算好；3 秒還沒好就先換（網路慢時至少有反應）
+function imgReady(img) {
+    img.loading = 'eager';
+    return Promise.race([img.decode ? img.decode().catch(() => {}) : Promise.resolve(), new Promise(r => setTimeout(r, 3000))]);
+}
+const swapTok = {};
 function switchModelTab(trackId, model) {
-    $$('.model-panel').filter(el => el.dataset.track === trackId).forEach(el => {
+    const panels = $$('.model-panel').filter(el => el.dataset.track === trackId);
+    const next = panels.find(el => el.dataset.model === model), prev = panels.find(el => el !== next && el.style.display !== 'none');
+    const tok = swapTok[trackId] = (swapTok[trackId] || 0) + 1;
+    // 正在看的圖要換成另一張：舊圖先留著，新圖好了才換，中間才不會閃一下底色、頁面也不會上下跳
+    const fig = next && !next.classList.contains('tab-pane') && prev && prev.offsetParent && $('.zoomable', next), img = fig && zoomImgOf(fig);
+    const swap = () => {
+        if (swapTok[trackId] !== tok) return;
+        if (img && img.complete && img.naturalWidth) fig.classList.add('loaded');
+        showPanel(panels, model);
+    };
+    if (img && img.getAttribute('src') && next.dataset.broken !== 'true') imgReady(img).then(swap); else swap();
+    $$('.model-tab-btn').filter(b => b.dataset.track === trackId)
+        .forEach(b => {
+            const on = b.dataset.model === model;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+            if (on && b.offsetParent) revealTab(b);
+        });
+    requestAnimationFrame(updateIndicators);
+}
+function showPanel(panels, model) {
+    panels.forEach(el => {
         const isActive = el.dataset.model === model;
         const wasHidden = el.style.display === 'none';
         // A panel whose image already failed to load stays hidden even if selected —
@@ -6563,14 +6598,13 @@ function switchModelTab(trackId, model) {
         // Pause any animation living in the panel being hidden
         if (!isActive) pausePlayersIn(el);
     });
-    $$('.model-tab-btn').filter(b => b.dataset.track === trackId)
-        .forEach(b => {
-            const on = b.dataset.model === model;
-            b.classList.toggle('active', on);
-            b.setAttribute('aria-selected', on ? 'true' : 'false');
-            if (on && b.offsetParent) revealTab(b);
-        });
     requestAnimationFrame(updateIndicators);
+}
+// 同一個 <img> 換成別張圖：先在背景載好再換上去，不會露底色；連點時只換最後一次選的
+function setImg(img, src) {
+    const im = new Image();
+    im.src = img.dataset.want = src;
+    imgReady(im).then(() => { if (img.dataset.want === src) img.src = src; });
 }
 
 // 模式分頁連動：系集與決定報、名稱寫法不同的分頁（AIFS-ENS／AIFS-single／AIFS）算同一個模式。
@@ -6717,6 +6751,8 @@ async function initBigMap(box) {
     }
 }
 
+// ── 我的位置：用系集成員算某地點的風險（全部在瀏覽器裡算，不送出位置） ──
+const MINE_R = 110;   // km，與侵襲機率圖的 1° 規則一致
 function kmBetween(a1, o1, a2, o2) {
     const r = Math.PI / 180, dl = ((o2 - o1 + 540) % 360 - 180) * r;
     const p1 = a1 * r, p2 = a2 * r;
@@ -7065,7 +7101,7 @@ document.addEventListener('change', e => {
     sec.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
 });
 function refreshSubnavs() {
-    $$('.view.active').forEach(v => requestAnimationFrame(() => syncSecPick(v)));
+    $$('.view.active').forEach(v => requestAnimationFrame(() => { syncSecPick(v); scrollSpy(); }));
     $$('.subnav').forEach(nav => {
         $$('button[data-target]', nav).forEach(b => {
             const sec = document.getElementById(b.dataset.target);
@@ -7254,7 +7290,7 @@ document.addEventListener('click', e => {
     if (!panel) return;                         // 互動地圖的期數鈕自己處理
     panel.querySelectorAll('.run-btn').forEach(x => x.classList.toggle('active', x === b));
     const img = panel.querySelector('.zoomable > img');
-    if (img) img.src = b.dataset.src;
+    if (img) setImg(img, b.dataset.src);
 });
 document.addEventListener('click', e => {
     if (lightbox.classList.contains('open')) {
@@ -7507,8 +7543,8 @@ function initCompare() {
         if (e.key === 'ArrowLeft') { set(pos - 4); e.preventDefault(); e.stopPropagation(); }
         if (e.key === 'ArrowRight') { set(pos + 4); e.preventDefault(); e.stopPropagation(); }
     });
-    selA.addEventListener('change', () => { topImg.src = selA.value; });
-    selB.addEventListener('change', () => { baseImg.src = selB.value; });
+    selA.addEventListener('change', () => setImg(topImg, selA.value));
+    selB.addEventListener('change', () => setImg(baseImg, selB.value));
     // 第一次打開時分隔線左右掃一下，提示可以拖
     const sweep = () => {
         if (swept || reduced()) return;
@@ -8246,6 +8282,7 @@ let statusFails = 0, checking = false;
 function reloadPage() {
     try { sessionStorage.setItem('scroll:' + location.hash, String(scrollY)); } catch (e) {}
     saveFolds();
+    document.dispatchEvent(new Event('pagerefresh'));      // 大地圖把目前的模式、時間、地點記下來
     location.reload();
 }
 async function checkUpdate() {

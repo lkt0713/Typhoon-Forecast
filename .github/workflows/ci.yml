@@ -5,10 +5,10 @@ name: CI
 
 on:
   pull_request:
-    paths: ['*.py', 'tests/**', 'web3d/**', 'fonts/**', 'requirements.txt', '.github/workflows/ci.yml']
+    paths: ['*.py', 'tests/**', 'web3d/**', 'webmap/**', 'fonts/**', 'requirements.txt', '.github/workflows/ci.yml']
   push:
     branches: [main]
-    paths: ['*.py', 'tests/**', 'web3d/**', 'fonts/**', 'requirements.txt', '.github/workflows/ci.yml']
+    paths: ['*.py', 'tests/**', 'web3d/**', 'webmap/**', 'fonts/**', 'requirements.txt', '.github/workflows/ci.yml']
   workflow_dispatch:
 
 permissions:
@@ -38,3 +38,10 @@ jobs:
 
       - name: Build site from committed products
         run: python tests/test_site.py
+
+      # 用真的瀏覽器操作一次：以前修過的問題（閃爍、頁首位移、分頁折行…）不能再出現
+      - name: Browser checks
+        run: |
+          npm install --no-save --no-package-lock --silent playwright-core@1.63.0
+          python tests/browser_site.py "$RUNNER_TEMP/site"
+          CHROME_CHANNEL=chrome node tests/browser_check.js "$RUNNER_TEMP/site"

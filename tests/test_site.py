@@ -411,7 +411,7 @@ def check_map_assets(docs: str) -> list[str]:
 
 
 def check_design(html: str) -> list[str]:
-    """版面規則：圓角、字重只用固定幾級（800 只給颱風名字與大標題），頁首按鈕不用 emoji，播放與暫停圖示不會同時出現。"""
+    """版面規則：圓角、字重只用固定幾級（800 只給颱風名字與大標題），頁首按鈕不用 emoji，播放與暫停圖示不會同時出現，動畫換格不淡入。"""
     bad = []
     css = g._CSS
     for v in sorted({v.strip() for v in re.findall(r'border-radius: *([^;}]+)', css)}):
@@ -425,7 +425,33 @@ def check_design(html: str) -> list[str]:
         bad.append('頁首還有 emoji 圖示')
     if css.rfind('.ic-play, .ic-pause { display') > css.find('.ic-pause, .player.playing .ic-play { display:none'):
         bad.append('播放鈕：顯示規則排在隱藏規則後面，播放與暫停圖示會同時出現')
+    if any('transition' in b for sel, b in re.findall(r'([^{}]*)\{([^{}]*)\}', css) if re.search(r'\.(?:frame|is-front|was-front)\b(?!-)', re.sub(r':not\([^)]*\)', '', sel))):
+        bad.append('動畫的圖片不能淡入（transition）：拉時間軸時會透出底色，一閃一閃')
     return bad
+
+
+def check_js_names(site_js: str, tmp: str) -> list[str]:
+    """腳本裡用到的名字都要有定義：刪掉一段程式時，別的地方還在用的常數或函式會在這裡被抓到。需要 node（npx eslint），沒有就略過。"""
+    if not shutil.which('npx'):
+        return []
+    d = os.path.join(tmp, 'js'); os.makedirs(d, exist_ok=True)
+    shutil.copy(site_js, d)
+    for p in glob.glob(os.path.join(ROOT, 'webmap', '*.js')) + glob.glob(os.path.join(ROOT, 'web3d', '*.js')):
+        shutil.copy(p, os.path.join(d, f'{os.path.basename(os.path.dirname(p))}_{os.path.basename(p)}'))
+    names = ('Blob CustomEvent DOMMatrix DecompressionStream Event Image IntersectionObserver MutationObserver Node Option Path2D '
+             'ResizeObserver Response TextDecoder URL atob cancelAnimationFrame clearTimeout console createImageBitmap devicePixelRatio '
+             'document fetch getComputedStyle history innerHeight innerWidth localStorage location matchMedia navigator performance '
+             'requestAnimationFrame scrollY sessionStorage setInterval setTimeout window').split()
+    with open(os.path.join(d, 'eslint.config.mjs'), 'w', encoding='utf-8') as fh:
+        fh.write("export default [{files: ['**/*.js'], languageOptions: {ecmaVersion: 2023, sourceType: 'module', globals: "
+                 + json.dumps({n: 'readonly' for n in names}) + "}, rules: {'no-undef': 'error', 'no-dupe-keys': 'error', 'no-const-assign': 'error'}}];")
+    try:
+        r = subprocess.run(['npx', '--yes', 'eslint@9.39.5', '-f', 'json', '.'], cwd=d, capture_output=True, text=True, timeout=180)
+        res = json.loads(r.stdout)
+    except (subprocess.TimeoutExpired, ValueError):
+        print('[TEST] eslint 跑不起來（可能沒有網路），略過腳本名稱檢查')
+        return []
+    return [f"{os.path.basename(x['filePath'])}:{m['line']} {m['message']}" for x in res for m in x['messages']]
 
 
 def check_fonts() -> list[str]:
@@ -493,6 +519,7 @@ def main() -> int:
             bad += [f'[3D] {p}' for p in check_3d(h, out)]
             bad += [f'[歷史趨勢] {p}' for p in check_archive_trends(out)]
             bad += [f'[版面] {p}' for p in check_design(h)]
+            bad += [f'[腳本] {p}' for p in check_js_names(os.path.join(out, 'site.js'), tmp)]
             print(f'[TEST] 重建 {len({s["track_id"] for s in storms})} 顆颱風、{len(storms)} 個模式項目，頁面 {len(h) // 1024} KB')
     for p in bad:
         print('FAIL:', p)
