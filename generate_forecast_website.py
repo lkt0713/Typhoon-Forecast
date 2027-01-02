@@ -2146,6 +2146,7 @@ CHANGELOG = [
          'Intensity categories are in English (Category 1–5) in both languages'),
         ('網頁和圖表的字都換成圓滑的昭源圓體，歷史頁的圖也一起重畫',
          'The pages and the charts now use Chiron GoRound TC, a rounded typeface. The charts in the Archive were redrawn too'),
+        ('拉動畫的時間軸時，圖片不會再一閃一閃', 'Animations no longer flash when you drag the time slider'),
         ('在大地圖上滾動滑鼠滾輪可以直接縮放；點開的圖片固定在畫面正中央',
          'The mouse wheel now zooms the big map directly, and enlarged images open in the center of the screen'),
     ]),
@@ -4542,8 +4543,8 @@ html[lang^="zh"] .stat-label { letter-spacing: .04em; }
 .player { background: var(--surface-2); border:1px solid var(--border); border-radius: var(--r-md); overflow:hidden; }
 .frame-stage { border:0; border-radius:0; aspect-ratio: var(--ar, 16 / 10); max-height: calc(100vh - var(--header-h) - 190px); width: 100%; }
 .frame-stage .frame { position:absolute; inset:0; width:100%; height:100%; object-fit: contain; opacity:0; }
-/* 新的一格疊在上面淡入、上一格在底下維持不透明：交叉淡化時兩張都半透明會透出底色，看起來像閃一下 */
-.frame-stage .frame.is-front { opacity:1; z-index:2; transition: opacity .18s linear; }
+/* 新的一格直接蓋上去、上一格留在底下：不淡入，拉時間軸時才不會透出底色閃一下 */
+.frame-stage .frame.is-front { opacity:1; z-index:2; }
 .frame-stage .frame.was-front { opacity:1; z-index:1; }
 .frame-stage.broken .frame { visibility:hidden; }
 .buffer { position:absolute; left:0; right:0; bottom:0; height: 3px; background: rgba(var(--accent-rgb),.12); transition: opacity .6s .4s; }
@@ -7323,27 +7324,29 @@ function preload(P) {
 function maybeAutoplay(P) {
     if (!P.touched && P.visible && !reduced() && P.loaded === P.urls.length && !lightbox.classList.contains('open')) play(P);
 }
+// 一次只換一格：新的一格真的畫到螢幕上，才把舊的收走、準備下一格，所以拉得再快也不會露出底色。
+// 拉得比畫得快時，中間的格子跳過，畫好就直接換到最新的位置。
 function renderFrame(P) {
+    updPlayerUI(P);
+    if (P.job && P.job.ready) return;            // 這一格已經載好、正要換上：換完會自己接著畫最新的位置
     const url = P.urls[P.i];
     const front = P.imgs[P.front], back = P.imgs[1 - P.front];
-    updPlayerUI(P);
+    P.job = null;                                // 還在等下載的舊工作作廢
     if (!url || !back || front.getAttribute('src') === url) return;
-    let swapped = false;
-    const swap = () => {
-        if (swapped || back.getAttribute('src') !== url) return;   // 已被更新的一格取代
-        swapped = true;
-        back.classList.remove('was-front');
+    const job = P.job = { ready: false };
+    const mine = fn => () => { if (P.job === job) fn(); };
+    const swap = mine(() => {
         back.classList.add('is-front');
         front.classList.replace('is-front', 'was-front');
         P.front = 1 - P.front;
-    };
-    // 換 src 前先把它沉到底層藏起來，解碼完才浮上來，不會露出還沒畫好的空白
+        requestAnimationFrame(() => requestAnimationFrame(mine(() => { P.job = null; renderFrame(P); })));
+    });
+    const ready = mine(() => { job.ready = true; (back.decode ? back.decode().catch(() => {}) : Promise.resolve()).then(swap); });
     back.classList.remove('is-front', 'was-front');
-    back.onload = null;
+    back.onload = back.onerror = null;
     back.src = url;
-    const ready = () => (back.decode ? back.decode().catch(() => {}) : Promise.resolve()).then(swap);
     if (back.complete && back.naturalWidth) ready();
-    else back.onload = () => { back.onload = null; ready(); };
+    else { back.onload = ready; back.onerror = mine(() => { P.job = null; }); }
 }
 function updPlayerUI(P) {
     const n = P.urls.length;
