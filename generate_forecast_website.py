@@ -7841,17 +7841,18 @@ const Globe = (function () {
             void main(){ vec2 c = gl_PointCoord - .5; if (dot(c, c) > .25 || vA < .5) discard; gl_FragColor = vec4(vC, 1.); }`;
 
         const LAB_W = .52, LAB_H = .13;
+        const LAB_F = ['700 64px', '500 30px'].map(f => f + ' "Chiron GoRound TC", "PingFang TC", sans-serif');   // 名稱、編號與風速
         function labelText(s) {
-            const name = String(s.name || s.id).toUpperCase();
-            const sub = (name === s.id ? '' : s.id) + (s.kt != null ? (name === s.id ? '' : ' · ') + Math.round(s.kt) + ' KT' : '');
+            const name = String(s.name || s.id);
+            const sub = (name === s.id ? '' : s.id) + (s.kt != null ? (name === s.id ? '' : ' · ') + Math.round(s.kt) + ' kt' : '');
             return { name, sub };
         }
         // 標籤實際有字的寬度（佔畫布 512px 的比例），給 placeLabels 估算佔多少經度
         const measureCtx = document.createElement('canvas').getContext('2d');
         function labelFrac(s) {
             const { name, sub } = labelText(s);
-            measureCtx.font = '600 60px "Chiron GoRound TC", sans-serif'; const a = measureCtx.measureText(name).width;
-            measureCtx.font = '400 30px "Chiron GoRound TC", sans-serif'; const b = measureCtx.measureText(sub).width;
+            measureCtx.font = LAB_F[0]; const a = measureCtx.measureText(name).width;
+            measureCtx.font = LAB_F[1]; const b = measureCtx.measureText(sub).width;
             return Math.min(1, (Math.max(a, b) + 34) / 512);
         }
         // 颱風靠得近時名稱會疊在一起：由強到弱依序放，每顆從「右上」開始試幾個候選位置
@@ -7900,12 +7901,17 @@ const Globe = (function () {
                 x.clearRect(0, 0, 512, 128);
                 x.textAlign = side > 0 ? 'left' : 'right';
                 x.fillStyle = s.color || '#fff'; x.fillRect(side > 0 ? 0 : 507, 16, 5, 96);
-                x.fillStyle = '#fff'; x.font = '600 60px "Chiron GoRound TC", sans-serif'; x.fillText(name, side > 0 ? 22 : 490, 70);
-                x.fillStyle = 'rgba(255,255,255,.66)'; x.font = '400 30px "Chiron GoRound TC", sans-serif'; x.fillText(sub, side > 0 ? 24 : 488, 110);
+                x.fillStyle = '#fff'; x.font = LAB_F[0]; x.fillText(name, side > 0 ? 22 : 490, 70);
+                x.fillStyle = 'rgba(255,255,255,.66)'; x.font = LAB_F[1]; x.fillText(sub, side > 0 ? 24 : 488, 110);
                 tex.needsUpdate = true;
             };
             draw();
-            if (document.fonts) Promise.all(['600 60px', '400 30px'].map(f => document.fonts.load(f + ' "Chiron GoRound TC"', name + sub))).then(draw).catch(() => {});
+            // 網頁字型是分段下載的：每一段到了都重畫；某一段失敗不影響其他段，地球停著時也要補畫一格
+            const again = () => { draw(); kick(); };
+            if (document.fonts) {
+                LAB_F.forEach(f => document.fonts.load(f, name + sub).then(again, () => {}));
+                document.fonts.addEventListener('loadingdone', again);
+            }
             // 不做深度測試：標籤是面向鏡頭的平板，颱風靠近地球邊緣時平板會斜插進球面，
             // 下半（ID・風速那行）被球體擋掉；改成永遠畫在最上層，背面時由 frame() 淡出
             const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
