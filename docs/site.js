@@ -1581,7 +1581,7 @@ async function initTrackMap(box) {
                     catch (e) { console.log('[trackmap]', e); return; }
                     run = iso;
                     runBox.querySelectorAll('.run-btn').forEach(x => x.classList.toggle('active', x === b));
-                    syncAvail(); showInit(); draw(false);
+                    syncAvail(); showInit(); syncHour(); draw(false);
                 };
                 runBox.appendChild(b);
             });
@@ -1598,15 +1598,21 @@ async function initTrackMap(box) {
             hourIn.classList.toggle('idle', fullBox.checked);
             const m = sel.value;
             hourVal.textContent = fullBox.checked ? t('tmap.full') : `+${hourIn.value} h · ${fmt(m, +hourIn.value)}`;
-            const tk = box.querySelector('.tm-ticks');
-            if (tk && tk.dataset.max !== String(mx)) {
-                tk.dataset.max = mx;
-                const step = mx > 144 ? 48 : 24;
-                let html = '';
-                for (let v = 0; v <= mx; v += step) html += `<span style="left:${(v / mx * 100).toFixed(2)}%">${v ? '+' + v : '0'}</span>`;
-                tk.innerHTML = html;
-            }
+            drawTicks(mx);
         };
+        // 時數標籤：往左移的比例跟位置相同（0% 靠左、100% 靠右），跟拉桿圓鈕的走法一致；放不下就拉大間隔
+        const tk = box.querySelector('.tm-ticks');
+        const drawTicks = mx => {
+            const w = parseFloat(getComputedStyle(tk).fontSize) * 2.4, room = tk.clientWidth - w;   // w：「+144」的寬度
+            if (room <= 0) return;                                                                 // 還沒顯示，等 ResizeObserver
+            const step = [24, 48, 72, 96].find(s => (s > 24 || mx <= 144) && room * s / mx >= w + 5) || 120;
+            if (tk.dataset.key === `${mx}/${step}`) return;
+            tk.dataset.key = `${mx}/${step}`;
+            let html = '';
+            for (let v = 0; v <= mx; v += step) { const p = (v / mx * 100).toFixed(2); html += `<span style="left:${p}%;transform:translateX(-${p}%)">${v ? '+' + v : '0'}</span>`; }
+            tk.innerHTML = html;
+        };
+        if ('ResizeObserver' in window) new ResizeObserver(() => drawTicks(+hourIn.max)).observe(tk);
         upto = () => fullBox.checked ? null : +hourIn.value;
         const stopPlay = () => { clearInterval(playT); playT = 0; playBtn.classList.remove('playing'); };
         fullBox.onchange = () => { if (fullBox.checked) stopPlay(); syncHour(); draw(false); };

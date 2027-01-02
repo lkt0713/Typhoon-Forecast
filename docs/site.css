@@ -1036,9 +1036,7 @@ html[lang^="zh"] .i-en { display: none; }
 .tm-slider { flex: 1 1 160px; min-width: 120px; display: flex; flex-direction: column; gap: 3px; padding-top: 9px; }
 .tm-time .tm-slider .tm-hour { flex: none; min-width: 0; width: 100%; margin: 0; }
 .tm-ticks { position: relative; height: 15px; font-size: .72em; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.tm-ticks span { position: absolute; top: 0; transform: translateX(-50%); }
-.tm-ticks span:first-child { transform: none; }
-.tm-ticks span:last-child { transform: translateX(-100%); }
+.tm-ticks span { position: absolute; top: 0; }
 .storm-map .tm-time .tm-hour-val { min-width: 9.5em; text-align: right; padding-top: 7px; font-weight: 600; color: var(--text); }
 .tm-opts { margin-top: 6px; font-size: .9em; }
 .tm-opts > summary { cursor: pointer; color: var(--text-2); font-weight: 600; padding: 8px 4px; border-radius: var(--r-sm); }

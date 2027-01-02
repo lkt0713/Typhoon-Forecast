@@ -1,5 +1,5 @@
 
-const VER = 'ead3d333';
+const VER = '80f216e4';
 const SHELL = 'tc-shell-' + VER;
 const ASSETS = 'tc-static';      // 只放字型與 CDN 函式庫
 const MAX_ASSETS = 80;

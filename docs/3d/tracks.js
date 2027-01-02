@@ -47,7 +47,7 @@ export async function create(c, head) {
     e.stat = []; e.mean = [];
     for (let h = 0; h <= HOURS; h += 6) {
       const p = e.tr.map(tr => at(tr, h)).filter(Boolean), n = p.length, m = [0, 1].map(k => p.reduce((s, q) => s + q[k], 0) / n), d = p.map(q => gap(q, m)), r = at(head.obs, h);
-      if (!n) { e.stat.push({ h, n, spread: null, close: null, err: null }); continue; }
+      if (n < Math.max(3, e.tr.length * .2)) { e.stat.push({ h, n, spread: null, close: null, err: null }); continue; }   // 剩太少成員時算出來的離散度沒有意義（剩一個就是 0）
       e.stat.push({ h, n, spread: d.reduce((s, x) => s + x, 0) / n, close: d.filter(x => x <= 300).length / n, err: r && gap(r, m), m });
       if (n >= e.tr.length / 2) e.mean.push([h, ...m]);        // 剩下不到一半的成員就不畫平均
     }
@@ -79,7 +79,7 @@ export async function create(c, head) {
     const b = box.querySelector('[data-e="JTWC"]'), o = head.obs, i = o.findLastIndex(p => p[0] <= h); b.querySelector('[data-n]').textContent = t('real'); const past = !end || h > o.at(-1)[0]; b.querySelector('[data-s]').textContent = end && past ? t('t.over')(`${end.getUTCMonth() + 1}/${end.getUTCDate()}`) : 'JTWC'; b.querySelector('output').textContent = past || o[i]?.[3] == null ? '' : `${o[i][3]} kt`;
     box.querySelector('h4').textContent = t('t.chart'); svg.setAttribute('aria-label', t('t.chart'));
     svg.innerHTML = [0, 500, 1000, 1500].map(v => `<path d="M40 ${sy(v)}H278" stroke="rgba(169,191,212,.2)"/><text x="34" y="${sy(v) + 4}" text-anchor="end">${v}</text>`).join('') + [0, ...days].map(d => `<text x="${sx(d * 24)}" y="126" text-anchor="middle">${d}</text>`).join('') +
-      ENS.filter(e => on[e.id]).map(e => `<path d="M${e.stat.filter(s => s.n).map(s => `${sx(s.h).toFixed(1)} ${sy(s.spread).toFixed(1)}`).join('L')}" fill="none" stroke="${e.color}" stroke-width="2.5" stroke-linejoin="round"/>${stat(e, h).n ? `<circle cx="${sx(h)}" cy="${sy(stat(e, h).spread)}" r="4" fill="${e.color}"/>` : ''}`).join('') + `<path d="M${sx(h)} 8V108" stroke="#62b6ff" stroke-width="1.5"/>`;
+      ENS.filter(e => on[e.id]).map(e => `<path d="M${e.stat.filter(s => s.spread != null).map(s => `${sx(s.h).toFixed(1)} ${sy(s.spread).toFixed(1)}`).join('L')}" fill="none" stroke="${e.color}" stroke-width="2.5" stroke-linejoin="round"/>${stat(e, h).spread != null ? `<circle cx="${sx(h)}" cy="${sy(stat(e, h).spread)}" r="4" fill="${e.color}"/>` : ''}`).join('') + `<path d="M${sx(h)} 8V108" stroke="#62b6ff" stroke-width="1.5"/>`;
     const s = stat(ENS[0], h); box.querySelector('.read').textContent = s.spread == null ? '' : t('t.read')(s.spread < 100 ? 0 : s.spread < 300 ? 1 : 2, Math.round(s.close * 100), km(s.spread), ENS[0].id);
   }
   function update(h) {

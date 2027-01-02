@@ -2,10 +2,10 @@
 // 網站點開這一頁才載入；mount() 把整個畫面放進指定的元素，離開頁面時由網站呼叫 pause()。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as Tracks from './tracks.js?v=9bdd6ee7';
-import * as Clouds from './clouds.js?v=9bdd6ee7';
-import { TX } from './text.js?v=9bdd6ee7';
-import { SHELL } from './shell.js?v=9bdd6ee7';
+import * as Tracks from './tracks.js?v=be4da196';
+import * as Clouds from './clouds.js?v=be4da196';
+import { TX } from './text.js?v=be4da196';
+import { SHELL } from './shell.js?v=be4da196';
 
 const KT = 1.94384, KM_UP = 0.18;                     // 每公里高度畫成 0.18 單位；水平 1 單位＝10 度
 const LEVELS = [
