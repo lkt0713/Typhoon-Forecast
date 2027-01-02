@@ -13,13 +13,19 @@ const server = http.createServer((q, a) => {
   const p = decodeURIComponent(q.url.split('?')[0]), f = path.join(root, p.endsWith('/') ? p + 'index.html' : p), ext = f.split('.').pop(), img = /png|webp|jpg/.test(ext);
   fs.readFile(f, (e, d) => setTimeout(() => { a.writeHead(e ? 404 : 200, {'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': img ? 'max-age=600' : 'no-cache'}); a.end(e ? '' : d); }, img && first ? 150 : 0));
 });
-const SIZES = [[1440, 900], [820, 1180], [390, 844], [320, 640]], STORM = '#/storm/WP912026';
+const SIZES = [[1920, 950], [1440, 900], [820, 1180], [390, 844], [320, 640]], STORM = '#/storm/WP912026';
 
 // 以下在網頁裡執行
 const helpers = () => {
   window.W = ms => new Promise(r => setTimeout(r, ms));
   window.V = () => document.querySelector('.view.active');
   window.tab = async k => { V().querySelector(`.storm-tab[data-model="${k}"]`).click(); await W(350); };
+  // 每張圖的左右邊都要對齊：右緣落在區塊的右緣，寬度全部一樣
+  window.ragged = where => {
+    const fig = [...V().querySelectorAll('.panel .zoomable, .cmp-stage')].filter(shown).map(f => { const i = [...f.querySelectorAll('img')].find(x => x.naturalWidth) || f, a = i.getBoundingClientRect(), p = f.closest('.panel').getBoundingClientRect(); return {l: Math.round(a.left), r: Math.round(a.right), gap: Math.round(p.right - a.right)}; });
+    const off = fig.filter(x => Math.abs(x.gap) > 2 || Math.abs(x.l - fig[0].l) > 2);
+    return off.length ? [`${where}：${fig.length} 張圖裡有 ${off.length} 張沒有左右對齊（${fig.map(x => x.l + '–' + x.r).join('、')}）`] : [];
+  };
   window.shown = e => !!e.offsetParent && e.getBoundingClientRect().width > 0;
   // 做一件事的同時逐個畫面看：框裡有沒有一張完全不透明的圖。回傳露出底色的畫面數
   window.bare = async (box, act, ms) => {
@@ -59,6 +65,7 @@ const helpers = () => {
       for (const k of ['now', 'track', 'strike', 'intensity', 'score']) {
         await tab(k); V().querySelectorAll('details:not(.note-fold)').forEach(d => { d.open = true; }); await W(250);
         if (document.documentElement.scrollWidth > innerWidth) o.push(`${k}：畫面左右溢出`);
+        V().querySelectorAll('img').forEach(i => { i.loading = 'eager'; }); await W(300); o.push(...ragged(k));
         for (const s of V().querySelectorAll('.seg')) { const t = [...s.querySelectorAll('button')].filter(shown).map(b => Math.round(b.getBoundingClientRect().top / 6)); if (new Set(t).size > 1) o.push(`${k}：分頁列折成兩排（${s.innerText.slice(0, 20)}）`); }
         for (const b of V().querySelectorAll('.pc-main, .bm-play')) if (shown(b) && [...b.querySelectorAll('svg')].filter(x => x.getBoundingClientRect().width > 0).length !== 1) o.push(`${k}：播放與暫停圖示不是剛好一個`);
       }
@@ -138,7 +145,7 @@ const helpers = () => {
     (await page.evaluate(async () => {
       const o = [], go = async r => { location.hash = r; await W(900); if (document.documentElement.scrollWidth > innerWidth) o.push(`${r} 左右溢出`); };
       for (const id of ['WP912026', 'WP922026']) if (![...V().querySelectorAll(`a[href="#/storm/${id}"]`)].some(shown)) o.push(`首頁沒有列出 ${id}`);
-      await go('#/genesis'); document.querySelector('#gen-compare-btn').click(); await W(500); const i = document.querySelector('.cmp-top img'), s = document.querySelector('#cmp-a'), a = i.src; s.selectedIndex = 2; s.dispatchEvent(new Event('change')); await W(500); if (i.src === a || !i.naturalWidth) o.push('生成潛勢比較換不了圖');
+      await go('#/genesis'); o.push(...ragged('生成潛勢')); document.querySelector('#gen-compare-btn').click(); await W(500); o.push(...ragged('生成潛勢比較')); const i = document.querySelector('.cmp-top img'), s = document.querySelector('#cmp-a'), a = i.src; s.selectedIndex = 2; s.dispatchEvent(new Event('change')); await W(500); if (i.src === a || !i.naturalWidth) o.push('生成潛勢比較換不了圖');
       await go('#/archive'); for (const c of V().querySelectorAll('.arch-fig')) { const y = [...c.children].filter(shown).map(e => { const k = document.createElement('span'); k.style.cssText = 'display:inline-block;width:0;height:0'; e.appendChild(k); const v = k.getBoundingClientRect().bottom; k.remove(); return v; }); if (Math.max(...y) - Math.min(...y) > 1) o.push('歷史卡片的文字沒有對齊'); }
       await go('#/about'); return o;
     })).forEach(say); await ctx.close();

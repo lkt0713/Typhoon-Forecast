@@ -2151,6 +2151,8 @@ CHANGELOG = [
          'The mouse wheel now zooms the big map directly, and enlarged images open in the center of the screen'),
         ('換模式、時數或衛星樣式時，圖片也不會再閃一下，頁面不會跳動；網頁自動更新後，大地圖會停在原本看的模式和時間',
          'Switching models, forecast hours or satellite styles no longer flashes or makes the page jump. After an automatic refresh, the big map stays on the model and time you were viewing'),
+        ('電腦版每張圖的寬度都一樣、左右對齊，不管瀏覽器縮放多少',
+         'On computers, every chart has the same width and lines up on both sides at any browser zoom'),
         ('滑鼠移到大地圖的路徑上，會顯示是哪個成員、時間和風速',
          'Hover over a track on the big map to see the member, time and wind speed'),
     ]),
@@ -4931,6 +4933,8 @@ details.sec-group > summary:focus-visible { outline: 2px solid var(--text); outl
     --r-xl: 0px; --r-lg: 0px; --r-md: 0px; --r-sm: 0px; --r-xs: 0px; --radius: 0px;
     /* --gut＝頁面左右留白：頁首、內文、大地圖、頁尾的左緣都落在同一條線 */
     --g0: 28px; --gut: var(--g0); --pad: 0px; --edge: 0px;
+    /* --fig＝寬螢幕上每張圖共用的寬度：依螢幕高度決定（1.27＝路徑圖的長寬比），整頁的圖才會左右都對齊 */
+    --fig: clamp(780px, calc((100vh - 180px) * 1.27), 1406px);
     --ic-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E");
     --display: 'Chiron GoRound TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, -apple-system, sans-serif;
 }
@@ -5277,13 +5281,14 @@ html[lang^="zh"] .panel-header { letter-spacing: 0; }
 
 /* ── 圖、播放器 ── */
 .zoomable { background: #fff; border: 0; border-radius: 0; box-shadow: none; }
-.zoomable.loaded:not(.frame-stage):not(.broken), .cmp-stage { margin-inline: 0; }
-.zoomable > img:not(.frame) { margin-inline: 0; }
+/* 圖一律填滿所在的欄，不各自依螢幕高度縮小：以前那樣每張圖寬度不同，右邊對不齊 */
+.zoomable.loaded:not(.frame-stage):not(.broken), .cmp-stage { width: 100%; margin-inline: 0; }
+.zoomable > img:not(.frame), .cmp-stage .cmp-base { width: 100%; max-height: none; margin-inline: 0; }
+.frame-stage { max-height: none; }
 .zoomable.loaded:hover > img:not(.frame) { transform: none; }
 .js .zoomable > img:not(.frame) { transform: none; transition: opacity .3s; }
 .zoom-hint { border-radius: 0; background: #000; right: 0; bottom: 0; }
-/* 播放器寬度依圖的長寬比收窄，圖被限高時兩旁不留白 */
-.player { width: min(100%, calc((100vh - var(--header-h) - 190px) * var(--arv, 1.6))); margin-inline: 0; background: none; border: 0; border-radius: 0; }
+.player { width: 100%; margin-inline: 0; background: none; border: 0; border-radius: 0; }
 .player-controls { background: none; border: 0; padding: 12px 0; }
 .pc-main { width: 42px; height: 42px; border-radius: 0; background: var(--text); color: var(--bg); border: 0; box-shadow: none; }
 .pc-main:hover { transform: none; } .player.playing .pc-main { animation: none; }
@@ -5352,9 +5357,9 @@ footer { border-top: 1px solid var(--border); margin: 0; padding: 32px 0 20px; p
 .lb-close { border-radius: 0; color: #000; background: #fff; border: 0; } .lb-close:hover { background: #b4b4b4; }
 .v3d { margin: 0; } .v3d-wait { border-radius: 0; background: #000; color: #b4b4b4; min-height: max(calc(100svh - var(--header-h)), 660px); }
 
-/* 寬螢幕：標題、分頁、說明排在左欄，圖在右欄，跟大地圖左邊的模式欄對齊 */
+/* 寬螢幕：標題、說明排在左欄，圖在右欄。圖的右緣永遠落在頁面右邊那條線上，多出來的空間留給左欄的文字 */
 @media (min-width: 1180px) {
-    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)), .genesis-single > .model-panel { display: grid; grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr; gap: 0 44px; align-items: start; }
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)), .genesis-single > .model-panel { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(0, var(--fig)); grid-template-rows: repeat(4, auto) 1fr; gap: 0 44px; align-items: start; }
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > :is(.zoomable, .model-panel, .player), .genesis-single > .model-panel > .zoomable { grid-column: 2; grid-row: 1 / span 4; }
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .city-table-wrap { grid-column: 2; margin-top: 16px; }
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .panel-header { flex-direction: column; align-items: flex-start; }
@@ -5366,6 +5371,15 @@ footer { border-top: 1px solid var(--border); margin: 0; padding: 32px 0 20px; p
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .note-fold > summary::before { display: none; }
     .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > .note-fold > summary .nf-more { display: inline-block; margin-top: 4px; }
     .genesis-single > .model-panel > .map-note { margin-top: 0; }
+    .panel-header > .kbd-hint { margin-left: 0; }
+    /* 模式比較、歷史頁的成績單與趨勢圖：和其他圖同一個寬度、同一條右緣 */
+    .compare { max-width: var(--fig); margin-left: auto; }
+    :is(.arch-showdown, .arch-trend):not(:empty) { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(0, var(--fig)); grid-template-rows: auto auto auto 1fr; gap: 0 44px; align-items: start; }
+    :is(.arch-showdown, .arch-trend) > * { grid-column: 1; max-width: 27rem; }
+    :is(.arch-showdown, .arch-trend) > :is(.zoomable, .model-panel) { grid-column: 2; grid-row: 1 / span 4; max-width: none; }
+    .arch-trend > .seg { grid-column: 1 / -1; grid-row: 2; max-width: none; } .arch-trend > .model-panel { grid-row: 3 / span 2; }
+    /* 左欄再寬，一行也不要太長 */
+    .panel:is(:has(> .zoomable), :has(> .model-panel > .zoomable), :has(> .model-panel > .player)) > :is(.panel-header, .note-fold, .map-note), .genesis-single > .model-panel > .map-note { max-width: 27rem; }
 }
 @media (max-width: 900px) {
     /* 手機頁首有兩列，黏在上面太佔畫面：讓它跟著捲走，只留分頁列黏在上方 */
