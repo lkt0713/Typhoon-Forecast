@@ -18,13 +18,13 @@ import matplotlib.ticker as mticker # type: ignore
 from matplotlib import font_manager # type: ignore
 import re
 
-# 圖裡的中文字：更新用的主機沒有中文字型，repo 自帶 Noto Sans TC（SIL OFL 授權，只留 Big5 常用字）。
-# 英數照舊用 DejaVu Sans，DejaVu 沒有的字才落到 Noto，所以原本的版面不變。
+# 圖裡的字型：中英數都用昭源圓體 Chiron GoRound TC（SIL OFL 授權，只留 Big5 常用字與圖裡會用到的符號）。
+# 更新用的主機沒有這套字，所以放在 repo 裡；沒有的字才退回 matplotlib 內建的 DejaVu Sans。
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
-for _fn in ('NotoSansTC-Regular.ttf', 'NotoSansTC-Bold.ttf'):
+for _fn in ('ChironGoRoundTC-Regular.ttf', 'ChironGoRoundTC-Bold.ttf'):
     if os.path.exists(os.path.join(FONT_DIR, _fn)):
         font_manager.fontManager.addfont(os.path.join(FONT_DIR, _fn))
-plt.rcParams['font.family'] = ['DejaVu Sans', 'Noto Sans TC']
+plt.rcParams['font.family'] = ['Chiron GoRound TC', 'DejaVu Sans']
 
 # Target timestamp — auto-derived from current UTC time.
 # 實測 2026-10-16 12Z 上架時間：WN2-C r2／r1（含潛勢）+6h15～6h20、GENC +7h05，
@@ -3010,7 +3010,7 @@ SAT_HALF_LON, SAT_HALF_LAT = 7.0, 5.25       # 只看颱風本身（不畫路徑
 SAT_FRAMES = 18                          # 動畫幀數：每 10 分鐘一幀，共 3 小時
 SAT_FRAME_DPI = 130
 SAT_DIR_PREFIX = "satellite_frames_"
-SAT_STYLE_VERSION = 4                    # 改了圖的樣式就加 1，下一輪會把現有的幀全部重畫
+SAT_STYLE_VERSION = 5                    # 改了圖的樣式就加 1，下一輪會把現有的幀全部重畫
 SAT_VMIN, SAT_VMAX = -90, 40             # 色階範圍（°C）
 SAT_STYLES = [('Enhanced IR', 'IR'), ('Grayscale IR', 'Gray')]   # (網頁分頁標籤, 檔名後綴)
 # 彩色強化：−30 °C 以上照黑白，以下依溫度分段上色（顏色順序同 CIRA 的 Rainbow IR）
@@ -3149,7 +3149,7 @@ STEER_MARK = os.path.join(OUTPUT_DIR, "WP_Steering.json")
 STEER_RAW = os.path.join("__pycache__", "upper_air.grib2")
 STEER_5880 = 5880.0
 STEER_MODEL = "aifs-single"      # 標記檔裡記著用哪個模式畫的；換模式就重畫
-STEER_STYLE = 2
+STEER_STYLE = 3
 # 500 hPa 高度（dam）：468–600 每 6 dam 一色，頭尾各多一色給範圍外
 HGT_LEVELS = list(range(468, 601, 6))
 HGT_COLORS = ['#96FEC6', '#B8FBD7', '#DFFDEC', '#F7DFF7', '#F6C0FF', '#E9A2FC', '#B487E8', '#7969D9', '#3F4CCE',
@@ -3302,7 +3302,7 @@ def _draw_centers(ax, centers: list, kw) -> None:
     for la, lo, p, kind in centers:
         col = '#0A2FD0' if kind == 'H' else '#D21430'
         fx = [mpe.withStroke(linewidth=2.6, foreground='white')]
-        ax.text(lo, la, kind, fontsize=17, fontweight='bold', family='serif', color=col, ha='center', va='center',
+        ax.text(lo, la, kind, fontsize=17, fontweight='bold', color=col, ha='center', va='center',
                 zorder=5.5, path_effects=fx, clip_on=True, **kw)
         ax.text(lo, la + 1.25, f'{p:.0f}', fontsize=8.5, fontweight='bold', color=col, ha='center', va='bottom',
                 zorder=5.5, path_effects=fx, clip_on=True, **kw)
@@ -3477,7 +3477,7 @@ def make_steering_maps(storms: list) -> dict:
 SHEAR_MARK = os.path.join(OUTPUT_DIR, "WP_Shear.json")
 SHEAR_RAW = os.path.join("__pycache__", "aifs_shear.grib2")
 SHEAR_SUFFIX = "_Shear.png"
-SHEAR_STYLE_VERSION = 4            # 改了圖的樣式就加 1：同一期會用存著的數值重畫，不用重新下載
+SHEAR_STYLE_VERSION = 5            # 改了圖的樣式就加 1：同一期會用存著的數值重畫，不用重新下載
 SHEAR_BANDS = [(0, 10, '#E3F4E8', '弱 Low'), (10, 20, '#FCF3D6', '中等 Moderate'), (20, 999, '#FBE1DE', '強 High')]
 
 
@@ -3680,7 +3680,7 @@ def _archive_trends(storms: list) -> dict:
 # 模式多出幾 %」，再對 24–120 h 取平均，長時距誤差大不會一個人說了算。
 # 官方預報（各自用自己的定位校驗）另列一區，不跟模式一起排名，只在彼此之間比。
 SHOWDOWN_LEADS = [24, 48, 72, 96, 120]
-SHOWDOWN_STYLE = 3                    # 改了圖的樣式就加 1，已結束的颱風會重畫
+SHOWDOWN_STYLE = 4                    # 改了圖的樣式就加 1，已結束的颱風會重畫
 SHOWDOWN_OFFICIAL = ('JTWC', 'JMA', 'CWA')
 SHOWDOWN_MIN_N = 3
 _SD_MEDAL = {1: '#E0B33A', 2: '#AEB8C2', 3: '#C58A5A'}

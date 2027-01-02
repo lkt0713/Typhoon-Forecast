@@ -34,7 +34,7 @@ import generate_forecast_website as g  # noqa: E402
 
 PANE_NOW = ['sat', 'ohc', 'shear', 'steer', 't850', 'jtwc', 'official', 'cities', 'tw']
 PANE_STRIKE = ['radii', 'strike', 'strikex', 'mine']
-PANE_TRACK = ['cmp', 'maps120', 'maps', 'anim', 'tmap', 'trend']
+PANE_TRACK = ['cmp', 'maps120', 'maps', 'anim', 'trend']
 
 
 def _i18n_dicts() -> tuple[set, set]:
@@ -390,26 +390,74 @@ def check_archive_trends(docs: str) -> list[str]:
     return bad
 
 
+def check_map_assets(docs: str) -> list[str]:
+    """大地圖：程式、三種精細度的海岸線都要在 docs/map/，模組互相引用時帶同一個版本號，語法也要對。"""
+    bad = []
+    os.makedirs(docs, exist_ok=True)
+    url = g._write_map_assets(docs)
+    ver = url.split('?v=')[-1]
+    for fn in ('bigmap.js', 'coast.js', 'coast-a.json', 'coast-b.json', 'coast-c.json'):
+        if not os.path.exists(os.path.join(docs, 'map', fn)):
+            bad.append(f'docs/map/ 缺 {fn}')
+    js = open(os.path.join(docs, 'map', 'bigmap.js'), encoding='utf-8').read()
+    if f"from './coast.js?v={ver}'" not in js:
+        bad.append('bigmap.js 引用 coast.js 時沒有帶版本號')
+    for fn in ('bigmap.js', 'coast.js') if shutil.which('node') else ():
+        r = subprocess.run(['node', '--check', '--input-type=module'], capture_output=True, text=True,
+                           input=open(os.path.join(docs, 'map', fn), encoding='utf-8').read())
+        if r.returncode:
+            bad.append(f'{fn} 語法錯誤：{r.stderr.strip()[:200]}')
+    return bad
+
+
 def check_design(html: str) -> list[str]:
-    """版面規則（v7.6）：圓角、字重只用固定幾級，頁首按鈕不用 emoji，播放與暫停圖示不會同時出現。"""
+    """版面規則：圓角、字重只用固定幾級（800 只給颱風名字與大標題），頁首按鈕不用 emoji，播放與暫停圖示不會同時出現，動畫換格不淡入。"""
     bad = []
     css = g._CSS
     for v in sorted({v.strip() for v in re.findall(r'border-radius: *([^;}]+)', css)}):
         if not re.fullmatch(r'(?:(?:var\(--(?:r-(?:xl|lg|md|sm|xs)|radius)\)|calc\(var\(--r-xl\) - \d+px\)|999px|50%|0|inherit)(?: !important)? ?)+', v):
             bad.append(f'圓角 {v} 不在共用的五級裡（用 --r-xl／lg／md／sm／xs）')
-    odd = {w for w in re.findall(r'font-weight: *(\d+)', css)} - {'400', '500', '600', '700'}
+    odd = {w for w in re.findall(r'font-weight: *(\d+)', css)} - {'400', '500', '600', '700', '800'}
     if odd:
-        bad.append(f'字重 {sorted(odd)} 不在 400／500／600／700 裡')
+        bad.append(f'字重 {sorted(odd)} 不在 400／500／600／700／800 裡')
     head = re.search(r'<header id="site-header">.*?</header>', html, re.S).group(0)
     if re.search('[\U0001F300-\U0001FAFF\u2600-\u27BF]', head):
         bad.append('頁首還有 emoji 圖示')
     if css.rfind('.ic-play, .ic-pause { display') > css.find('.ic-pause, .player.playing .ic-play { display:none'):
         bad.append('播放鈕：顯示規則排在隱藏規則後面，播放與暫停圖示會同時出現')
+    if any('transition' in b for sel, b in re.findall(r'([^{}]*)\{([^{}]*)\}', css) if re.search(r'\.(?:frame|is-front|was-front)\b(?!-)', re.sub(r':not\([^)]*\)', '', sel))):
+        bad.append('動畫的圖片不能淡入（transition）：拉時間軸時會透出底色，一閃一閃')
     return bad
 
 
+def check_js_names(site_js: str, tmp: str) -> list[str]:
+    """腳本裡用到的名字都要有定義：刪掉一段程式時，別的地方還在用的常數或函式會在這裡被抓到。需要 node（npx eslint），沒有就略過。"""
+    if not shutil.which('npx'):
+        return []
+    d = os.path.join(tmp, 'js'); os.makedirs(d, exist_ok=True)
+    shutil.copy(site_js, d)
+    for p in glob.glob(os.path.join(ROOT, 'webmap', '*.js')) + glob.glob(os.path.join(ROOT, 'web3d', '*.js')):
+        shutil.copy(p, os.path.join(d, f'{os.path.basename(os.path.dirname(p))}_{os.path.basename(p)}'))
+    names = ('Blob CustomEvent DOMMatrix DecompressionStream Event Image IntersectionObserver MutationObserver Node Option Path2D '
+             'ResizeObserver Response TextDecoder URL atob cancelAnimationFrame clearTimeout console createImageBitmap devicePixelRatio '
+             'document fetch getComputedStyle history innerHeight innerWidth localStorage location matchMedia navigator performance '
+             'requestAnimationFrame scrollY sessionStorage setInterval setTimeout window').split()
+    with open(os.path.join(d, 'eslint.config.mjs'), 'w', encoding='utf-8') as fh:
+        fh.write("export default [{files: ['**/*.js'], languageOptions: {ecmaVersion: 2023, sourceType: 'module', globals: "
+                 + json.dumps({n: 'readonly' for n in names}) + "}, rules: {'no-undef': 'error', 'no-dupe-keys': 'error', 'no-const-assign': 'error'}}];")
+    try:
+        r = subprocess.run(['npx', '--yes', 'eslint@9.39.5', '-f', 'json', '.'], cwd=d, capture_output=True, text=True, timeout=180)
+        res = json.loads(r.stdout)
+    except (subprocess.TimeoutExpired, ValueError):
+        print('[TEST] eslint 跑不起來（可能沒有網路），略過腳本名稱檢查')
+        return []
+    return [f"{os.path.basename(x['filePath'])}:{m['line']} {m['message']}" for x in res for m in x['messages']]
+
+
 def check_fonts() -> list[str]:
-    """圖裡用到的中文字，自帶的字型都要有，否則會畫成空心方塊。字型只收常用字，新增文字時由這裡把關。"""
+    """圖裡用到的中文字，自帶的字型都要有，否則會畫成空心方塊。字型只收常用字，新增文字時由這裡把關。
+    英數與符號也要是同一套字，不然圖上會混進 matplotlib 內建的 DejaVu Sans。"""
+    from matplotlib import font_manager
     from matplotlib.ft2font import FT2Font
     src = open(os.path.join(ROOT, 'forecast.py'), encoding='utf-8').read()
     # 只看畫圖的程式碼裡的字串：註解、docstring 與 print 的內容不會畫進圖裡
@@ -420,9 +468,12 @@ def check_fonts() -> list[str]:
     for n in ast.walk(tree):
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip:
             text |= set(n.value)
-    text = {c for c in text if ord(c) >= 0x2E80}
+    text = {c for c in text if ord(c) > 0x20}
     problems = []
-    for fn in ('NotoSansTC-Regular.ttf', 'NotoSansTC-Bold.ttf'):
+    for weight, fn in (('normal', 'ChironGoRoundTC-Regular.ttf'), ('bold', 'ChironGoRoundTC-Bold.ttf')):
+        used = os.path.basename(font_manager.findfont(font_manager.FontProperties(weight=weight)))
+        if used != fn:
+            problems.append(f'圖表的{weight}字用到 {used}，應該是 {fn}')
         have = set(FT2Font(os.path.join(ROOT, 'fonts', fn)).get_charmap())
         miss = sorted(c for c in text if ord(c) not in have)
         if miss:
@@ -447,6 +498,7 @@ def main() -> int:
         bad += [f'[跨年] {p}' for p in check_new_year()]
         bad += [f'[生成訊號] {p}' for p in check_genesis_signal()]
         bad += [f'[GEFS 生成追蹤] {p}' for p in check_gefs_genesis_file()]
+        bad += [f'[大地圖] {p}' for p in check_map_assets(os.path.join(tmp, 'map-test'))]
         bad += [f'[GEFS 沒有颱風] {p}' for p in check_gefs_no_storms()]
 
         # 2. 用 docs/ 重建目前的網站
@@ -467,6 +519,7 @@ def main() -> int:
             bad += [f'[3D] {p}' for p in check_3d(h, out)]
             bad += [f'[歷史趨勢] {p}' for p in check_archive_trends(out)]
             bad += [f'[版面] {p}' for p in check_design(h)]
+            bad += [f'[腳本] {p}' for p in check_js_names(os.path.join(out, 'site.js'), tmp)]
             print(f'[TEST] 重建 {len({s["track_id"] for s in storms})} 顆颱風、{len(storms)} 個模式項目，頁面 {len(h) // 1024} KB')
     for p in bad:
         print('FAIL:', p)
