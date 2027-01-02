@@ -46,6 +46,7 @@ const secTools = () => {
   window.secs = () => [...V().querySelectorAll('[data-sec], [id^="sec-"]')].filter(e => getComputedStyle(e).display !== 'none' && (!location.hash.includes('/archive/WP') || e.closest('.arch-detail'))).map(name).filter((n, i, a) => n !== 'tmap' && a.indexOf(n) === i);
   window.landed = (hash, n) => {
     const el = [...V().querySelectorAll('[data-sec], [id^="sec-"]')].find(e => name(e) === n), box = el && (el.closest('.env-tile, .genesis-panel') || el);
+    if (el && getComputedStyle(el).display === 'none') return '';      // 圖抓不到的區塊會自己收起來，跳過去才發現也一樣
     if (location.hash !== hash) return `打開 ${hash}，網址卻變成 ${location.hash}`;
     if (!box || !box.offsetParent) return `打開 ${hash}，區塊沒有顯示`;
     const bars = [...document.querySelectorAll('#site-header, .storm-bar')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.top <= 70 && r.bottom > 0), low = Math.max(0, ...bars.map(r => r.bottom)), top = box.getBoundingClientRect().top;
